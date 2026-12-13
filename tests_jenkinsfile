@@ -14,7 +14,8 @@ pipeline {
     }
     stage('Run Test') {
       steps {
-        bat "python -m pytest tests/final_tests/test_functions_and_values.py --html=report_functions_and_values.html --self-contained-html"
+        bat "python -m pytest tests/final_tests/test_UI_functions_and_values.py --html=test_UI_functions_and_values.html --self-contained-html"
+        bat "python -m pytest tests/final_tests/test_API_validation.py --html=test_API_validation.html --self-contained-html"
       }
     }
   }
