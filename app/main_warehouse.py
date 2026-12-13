@@ -1,18 +1,48 @@
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Query
 from sqlmodel import Session, select, delete
 from contextlib import asynccontextmanager
 from app.database import engine, Category, Product, create_db_and_tables, CategoryRead, ProductRead
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator, Field
 from typing import List
 from fastapi.staticfiles import StaticFiles
+import os
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    warehouse_enable_reset: bool = False
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+    )
+
+settings = Settings()
 
 class ProductCreate(BaseModel):
     name: str
-    price: float
+    price: float = Field(ge=0)
     quantity: int
     category_name: str
+
+    @field_validator("name", "category_name")
+    @classmethod
+    def validate_non_empty_name(cls, value: str) -> str:
+        normalized_value = value.strip()
+        if not normalized_value:
+            raise ValueError("Name and category name must be non-empty")
+        return normalized_value
+
+class CategoryCreate(BaseModel):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def validate_non_empty_name(cls, value: str) -> str:
+        normalized_value = value.strip()
+        if not normalized_value:
+            raise ValueError("Nazwa nie może być pusta")
+        return normalized_value
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -39,7 +69,7 @@ def get_session():
 def seed_database(session: Session = Depends(get_session)):
     """Adds exemplary data to the database."""
     if session.exec(select(Category)).first():
-        return {"message": "Databese not empty. Seeding skipped"}
+        return {"message": "Database not empty. Seeding skipped"}
 
     cat_monitors = Category(name="Monitory")
     cat_laptopy = Category(name="Laptopy")
@@ -63,6 +93,8 @@ def seed_database(session: Session = Depends(get_session)):
 @app.delete("/api/reset", tags=["Admin"])
 def reset_database(session: Session = Depends(get_session)):
     """Deletes all data from the database."""
+    if not settings.warehouse_enable_reset:
+        raise HTTPException(status_code=404, detail="Not found")
     session.exec(delete(Product))
     session.exec(delete(Category))
     session.commit()
@@ -71,7 +103,7 @@ def reset_database(session: Session = Depends(get_session)):
 # --- Client Endpoints ---
 
 @app.post("/api/products/{product_id}/order", tags=["Client"])
-def order_product(product_id: int, order_quantity: int, session: Session = Depends(get_session)):
+def order_product(product_id: int, order_quantity: int = Query(gt=0), session: Session = Depends(get_session)):
     """Order a product by its ID."""
     product = session.get(Product, product_id)
     if not product:
@@ -92,19 +124,26 @@ def order_product(product_id: int, order_quantity: int, session: Session = Depen
 @app.post("/api/employee/products", tags=["Employee"])
 def add_product(product_in: ProductCreate, session: Session = Depends(get_session)):
     """Add new product to the catalog."""
+    statement_prod = select(Product).where(Product.name == product_in.name)
+    existing_product = session.exec(statement_prod).first()
+    current_quantity = existing_product.quantity if existing_product else 0
+    new_quantity = current_quantity + product_in.quantity
+    if new_quantity < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Stock quantity cannot be negative",
+        )
     statement = select(Category).where(Category.name == product_in.category_name)
     category = session.exec(statement).first()
+
     if not category:
         category = Category(name=product_in.category_name)
         session.add(category)
         session.commit()
         session.refresh(category)
 
-    statement_prod = select(Product).where(Product.name == product_in.name)
-    existing_product = session.exec(statement_prod).first()
-
     if existing_product:
-        existing_product.quantity += product_in.quantity
+        existing_product.quantity = new_quantity
         existing_product.price = product_in.price
         session.add(existing_product)
         db_product = existing_product
@@ -113,7 +152,7 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
         db_product = Product(
         name=product_in.name,
         price=product_in.price,
-        quantity=product_in.quantity,
+        quantity=new_quantity,
         category_id=category.id
     )
 
@@ -124,12 +163,13 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
     return db_product
 
 @app.post("/api/employee/categories", tags=["Employee"])
-def add_category(category_in: Category, session: Session = Depends(get_session)):
+def add_category(category_in: CategoryCreate, session: Session = Depends(get_session)):
     """Add new category to the catalog."""
-    session.add(category_in)
+    category = Category(name=category_in.name)
+    session.add(category)
     session.commit()
-    session.refresh(category_in)
-    return category_in
+    session.refresh(category)
+    return category
 
 
 @app.get("/api/products", response_model=List[ProductRead], tags=["Employee"])
@@ -151,7 +191,7 @@ def get_products(
         statement = statement.where(Product.name.contains(name))
 
     # Price filter
-    if max_price:
+    if max_price is not None:
         statement = statement.where(Product.price <= max_price)
 
     # Availability filter
