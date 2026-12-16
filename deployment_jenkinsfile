@@ -21,7 +21,15 @@ pipeline {
     }
     stage('Docker Run') {
       steps {
-        bat "docker run -d -p ${HOST_PORT}:8000 --env-file ${WAREHOUSE_ENV_FILE} -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
+        script {
+          if (params.ENV_FILE == '.env') {
+            withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
+              bat "docker run -d -p ${HOST_PORT}:8000 --env-file \"%PRODUCTION_ENV_FILE%\" -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
+            }
+          } else {
+            bat "docker run -d -p ${HOST_PORT}:8000 --env-file ${WAREHOUSE_ENV_FILE} -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
+          }
+        }
         bat """
           @echo off
           for /L %%i in (1,1,30) do (
