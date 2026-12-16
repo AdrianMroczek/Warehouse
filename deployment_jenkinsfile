@@ -1,9 +1,17 @@
 pipeline {
   agent any
+  parameters {
+    choice(
+      name: 'ENV_FILE',
+      choices: ['.env', '.env.test'],
+      description: 'Plik konfiguracji przekazywany do uruchamianej aplikacji'
+    )
+  }
   environment {
     IMAGE_NAME = "warehouse-app:${BUILD_NUMBER}"
     CONTAINER_NAME = "warehouse-app-container-${BUILD_NUMBER}"
-    WAREHOUSE_ENV_FILE = ".env.test"
+    WAREHOUSE_ENV_FILE = "${params.ENV_FILE}"
+    HOST_PORT = "${params.ENV_FILE == '.env.test' ? '8001' : '8000'}"
   }
   stages {
     stage('Docker Build') {
@@ -13,19 +21,22 @@ pipeline {
     }
     stage('Docker Run') {
       steps {
-        bat "docker run -d -p 8000:8000 -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
-        bat '''
+        bat "docker run -d -p ${HOST_PORT}:8000 --env-file ${WAREHOUSE_ENV_FILE} -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
+        bat """
           @echo off
           for /L %%i in (1,1,30) do (
-            curl --fail --silent http://127.0.0.1:8000/api/products >NUL && exit /b 0
+            curl --fail --silent http://127.0.0.1:${HOST_PORT}/api/products >NUL && exit /b 0
             timeout /t 2 /nobreak >NUL
           )
           echo Application did not become ready
           exit /b 1
-        '''
+        """
       }
     }
     stage('Prepare Host') {
+      when {
+        expression { params.ENV_FILE == '.env.test' }
+      }
       steps {
         bat "python -m pip install --upgrade pip"
         bat "python -m pip install -r requirements.txt"
@@ -33,20 +44,39 @@ pipeline {
       }
     }
     stage('Sanity Seeding Test') {
+      when {
+        expression { params.ENV_FILE == '.env.test' }
+      }
       steps {
         bat "python -m pytest tests/sanity_tests/test_seeding.py --html=report_seeding.html --self-contained-html"
       }
     }
     stage('Sanity UI Test') {
+      when {
+        expression { params.ENV_FILE == '.env.test' }
+      }
       steps {
         bat "python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html"
+      }
+    }
+    stage('Run Final Tests') {
+      steps {
+        build job: 'Warehouse_Tests',
+          wait: true,
+          propagate: true,
+          parameters: [
+            string(name: 'ENV_FILE', value: params.ENV_FILE)
+          ]
       }
     }
   }
   post {
     always {
-      bat returnStatus: true, label: 'Reset test database', script: 'curl --fail --silent --show-error -X DELETE http://127.0.0.1:8000/api/reset'
-      bat returnStatus: true, label: 'Save container logs', script: "docker logs ${CONTAINER_NAME} > docker-${BUILD_NUMBER}.log 2>&1"
+      script {
+        if (params.ENV_FILE == '.env.test') {
+          bat returnStatus: true, label: 'Reset test database', script: "curl --fail --silent --show-error -X DELETE http://127.0.0.1:${HOST_PORT}/api/reset"
+        }
+      }
       publishHTML(target: [
         allowMissing: true,
         alwaysLinkToLastBuild: true,
@@ -64,7 +94,6 @@ pipeline {
         reportName: 'Sanity UI Report'
       ])
       archiveArtifacts artifacts: 'report_seeding.html,report_UI.html,test-results/**,docker-*.log', allowEmptyArchive: true
-      bat returnStatus: true, label: 'Remove test container', script: "docker rm -f ${CONTAINER_NAME}"
     }
   }
 }
