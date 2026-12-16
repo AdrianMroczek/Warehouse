@@ -48,12 +48,15 @@ EOF
 
   curl --fail --silent --show-error -X 'POST' "$URL" \
      -H 'Content-Type: application/json; charset=utf-8' \
-     --data-binary @payload.json
+     --data-binary @payload.json || {
+    rm -f payload.json
+    exit 1
+  }
 
   echo -e "\n----------------------------"
 
   # Remove temporary JSON payload file
   rm payload.json
-done < "$CSV"
+done < "$CSV" || exit $?
 
 echo "$ENTRY_DATE" >> "$LOG_FILE"

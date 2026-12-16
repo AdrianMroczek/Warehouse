@@ -17,9 +17,9 @@ pipeline {
   stages {
     stage('Prepare DB') {
       steps {
-        bat "curl --fail --silent --show-error -X DELETE ${WAREHOUSE_BASE_URL}/api/reset"
+        bat 'curl --fail --silent --show-error -X DELETE %WAREHOUSE_BASE_URL%/api/reset'
         dir('scripts') {
-          bat '"C:\\Program Files\\Git\\bin\\bash.exe" restock.sh dostawa.csv ${WAREHOUSE_BASE_URL}/api/employee/products'
+          bat '"C:\\Program Files\\Git\\bin\\bash.exe" restock.sh dostawa.csv %WAREHOUSE_BASE_URL%/api/employee/products'
         }
       }
     }
@@ -49,7 +49,7 @@ post {
           reportName: 'Final API Report'
         ])
         archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test-results/**', allowEmptyArchive: true
-        bat returnStatus: true, label: 'Reset database after tests', script: 'curl --fail --silent --show-error -X DELETE ${WAREHOUSE_BASE_URL}/api/reset'
+        bat returnStatus: true, label: 'Reset database after tests', script: 'curl --fail --silent --show-error -X DELETE %WAREHOUSE_BASE_URL%/api/reset'
       }
     }
 }
