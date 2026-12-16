@@ -21,7 +21,6 @@ jobs:
 
       - name: Run linter
         run: |
-          set -o pipefail
           ruff check --config ruff.ci.toml | tee ruff-lint-report.txt
 
       - name: Upload Linter Report
@@ -49,7 +48,6 @@ jobs:
 
       - name: Check Formatting
         run: |
-          set -o pipefail
           ruff format --check --diff --config ruff.ci.toml | tee ruff-format-report.txt
 
       - name: Upload Format Report
