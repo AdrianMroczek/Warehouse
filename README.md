@@ -62,11 +62,17 @@ The Warehouse Management System is a multi-phase learning project that implement
 
 ```
 Warehouse/
+├── .env.test                # Test-environment configuration
 ├── app/
+│   ├── config.py            # Central Pydantic settings
 │   ├── main_warehouse.py    # FastAPI application & endpoints
 │   ├── database.py          # SQLModel definitions & database setup
 │   ├── templates/           # Jinja2 HTML templates
 │   └── static/              # CSS, JavaScript, assets
+├── tests/
+│   ├── pages/               # Playwright page objects and API endpoints
+│   ├── sanity_tests/        # Deployment smoke tests
+│   └── final_tests/         # UI and API regression tests
 ├── scripts/
 │   ├── restock.sh           # CSV-based inventory restocking automation
 │   ├── reset_env.sh         # Environment cleanup script
@@ -74,6 +80,8 @@ Warehouse/
 ├── k8s/
 │   ├── app-deploy.yaml      # Kubernetes Deployment & Service
 │   └── db-deploy.yaml       # Persistent Volume for database
+├── deployment_jenkinsfile   # Container deployment pipeline
+├── tests_jenkinsfile        # Downstream test pipeline
 ├── Dockerfile               # Multi-stage Docker image
 └── requirements.txt         # Python dependencies
 ```
@@ -84,6 +92,27 @@ Warehouse/
 - Python 3.13+
 - Docker & Docker Compose (optional, for containerization)
 - kubectl & Minikube/Kind (optional, for Kubernetes)
+- Git Bash on Windows (for `scripts/restock.sh`)
+
+### Environment configuration
+
+Application settings are loaded centrally by `app/config.py`. The default file is `.env`, and `WAREHOUSE_ENV_FILE` can select another file:
+
+| Setting | `.env` | `.env.test` |
+|---|---|---|
+| `WAREHOUSE_BASE_URL` | `http://127.0.0.1:8000` | `http://127.0.0.1:8001` |
+| `WAREHOUSE_DATABASE_URL` | `sqlite:///db/stocks.db` | `sqlite:///db/stocks-test.db` |
+| `WAREHOUSE_ENABLE_RESET` | Environment-specific | `true` |
+
+Create a local `.env` for normal application runs:
+
+```env
+WAREHOUSE_ENABLE_RESET=true
+WAREHOUSE_BASE_URL=http://127.0.0.1:8000
+WAREHOUSE_DATABASE_URL=sqlite:///db/stocks.db
+```
+
+`.env` is ignored by Git and must not be committed. `.env.test` is tracked and contains no production secrets. Reset must be enabled only in an environment where deleting database contents is acceptable. With `WAREHOUSE_ENABLE_RESET=false`, `DELETE /api/reset` returns `404`.
 
 ### Local Setup
 
@@ -95,8 +124,8 @@ Warehouse/
 
 2. **Create a virtual environment**
    ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   python -m venv .venv
+   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
    ```
 
 3. **Install dependencies**
@@ -105,9 +134,18 @@ Warehouse/
    ```
 
 4. **Run the application**
-   ```bash
-   uvicorn app.main_warehouse:app --reload
+
+   PowerShell:
+   ```powershell
+   $env:WAREHOUSE_ENV_FILE = ".env"
+   python -m uvicorn app.main_warehouse:app --reload
    ```
+
+   Bash:
+   ```bash
+   WAREHOUSE_ENV_FILE=.env uvicorn app.main_warehouse:app --reload
+   ```
+
    The API will be available at `http://localhost:8000`
 
 5. **Seed the database (Optional)**
@@ -121,7 +159,15 @@ Build and run the application in Docker:
 
 ```bash
 docker build -t warehouse-app .
-docker run -p 8000:8000 warehouse-app
+docker run --name warehouse-local -p 8000:8000 --env-file .env \
+  -e WAREHOUSE_ENV_FILE=.env warehouse-app
+```
+
+To run the isolated test environment, map the host port `8001` to the container port `8000`:
+
+```bash
+docker run --name warehouse-test -p 8001:8000 --env-file .env.test \
+  -e WAREHOUSE_ENV_FILE=.env.test warehouse-app
 ```
 
 ### Kubernetes Deployment
@@ -137,13 +183,16 @@ kubectl apply -f k8s/app-deploy.yaml
 
 ### Admin Endpoints
 - `POST /api/seed` - Seed database with sample data
+- `DELETE /api/reset` - Delete all products and categories when reset is enabled
 
 ### Client Endpoints
 - `POST /api/products/{product_id}/order` - Place an order for a product
 
 ### Employee Endpoints
 - `POST /api/employee/products` - Add or update product information
-- `GET /api/employee/products` - Retrieve all products
+- `POST /api/employee/categories` - Add a category
+- `GET /api/products` - Retrieve products, with optional filters
+- `GET /api/categories` - Retrieve categories
 
 ## 💾 Database Schema
 
@@ -169,6 +218,7 @@ Automates inventory restocking from a CSV file:
 ```
 - Reads product data from CSV
 - Creates new items or updates existing ones
+- Stops with an error when an HTTP request fails
 - Logs all operations to `restock_log.txt`
 
 ### reset_env.sh
@@ -179,6 +229,78 @@ Cleans up the environment:
 - Removes database file
 - Clears log files
 - Useful for development/testing
+
+## 🧪 Local testing
+
+`tests/conftest.py` automatically selects `.env.test`, so pytest clients and UI tests use port `8001` without manually setting the URL. The server must still be started in the test environment:
+
+```powershell
+$env:WAREHOUSE_ENV_FILE = ".env.test"
+python -m uvicorn app.main_warehouse:app --host 127.0.0.1 --port 8001
+```
+
+Run the deployment sanity tests in their required order:
+
+```powershell
+python -m pytest tests/sanity_tests/test_seeding.py
+python -m pytest tests/sanity_tests/test_UI_sanity.py
+```
+
+The first file seeds the database; the UI file verifies the seeded state. Final tests use the CSV inventory and should be run from a clean database:
+
+```powershell
+Invoke-RestMethod -Method Delete http://127.0.0.1:8001/api/reset
+
+Push-Location scripts
+& "C:\Program Files\Git\bin\bash.exe" restock.sh dostawa.csv http://127.0.0.1:8001/api/employee/products
+Pop-Location
+
+python -m pytest tests/final_tests/test_UI_functions_and_values.py
+python -m pytest tests/final_tests/test_API_validation.py
+
+Invoke-RestMethod -Method Delete http://127.0.0.1:8001/api/reset
+```
+
+`test_admin_security.py` verifies the protected `404` behavior and should run against a server started with `WAREHOUSE_ENABLE_RESET=false`.
+
+## 🔄 Jenkins pipelines
+
+The repository defines two connected Jenkins jobs:
+
+- `Warehouse_Deployment` uses `deployment_jenkinsfile`.
+- `Warehouse_Tests` uses `tests_jenkinsfile`.
+
+`Warehouse_Tests` should be triggered only by `Warehouse_Deployment`; disable a separate SCM, webhook, or upstream trigger for that job to avoid duplicate test runs.
+
+### Production credential
+
+Because `.env` is not stored in Git, add it to Jenkins as a **Secret file** credential:
+
+1. Open **Manage Jenkins → Credentials**.
+2. Add a **Secret file** credential.
+3. Use the ID `warehouse-production-env`.
+4. Upload the local `.env` file.
+
+`.env.test` comes from the repository and does not require a credential.
+
+### Pipeline flow
+
+Run **Build with Parameters** on `Warehouse_Deployment` and select `ENV_FILE`:
+
+- `.env`: Jenkins reads `warehouse-production-env`, maps the container to host port `8000`, and runs final tests.
+- `.env.test`: Jenkins uses the tracked test file, maps the container to host port `8001`, and runs sanity plus final tests.
+
+The deployment pipeline:
+
+1. Builds an image tagged with the Jenkins build number.
+2. Starts the selected environment and waits until `/api/products` responds.
+3. Runs sanity seed and UI tests for `.env.test`.
+4. Starts `Warehouse_Tests`, waits for it, and propagates its result.
+5. Publishes HTML reports and archives screenshots and artifacts.
+
+The final-test job resets the selected database, loads `scripts/dostawa.csv`, runs UI and API tests, and resets the database again in `post/always`. A successful run therefore leaves the application running with an empty database.
+
+> **Warning:** Selecting `.env` makes the test job reset and restock the database configured by `.env`. Use `.env.test` for disposable test data. The deployment pipeline intentionally does not stop or remove the running container; make the selected host port available before the next deployment.
 
 ## 📝 Development
 

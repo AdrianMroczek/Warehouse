@@ -1,5 +1,7 @@
 from playwright.sync_api import expect
+
 from tests.pages.api_enpoints import ApiEndpoints
+
 
 def test_api_seed(page):
     api = ApiEndpoints(page.request)

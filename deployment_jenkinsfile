@@ -9,7 +9,7 @@ pipeline {
   }
   environment {
     IMAGE_NAME = "warehouse-app:${BUILD_NUMBER}"
-    CONTAINER_NAME = "warehouse-app-container-${BUILD_NUMBER}"
+    CONTAINER_NAME = "${params.ENV_FILE == '.env.test' ? 'warehouse-app-test' : 'warehouse-app-prod'}"
     WAREHOUSE_ENV_FILE = "${params.ENV_FILE}"
     HOST_PORT = "${params.ENV_FILE == '.env.test' ? '8001' : '8000'}"
   }
@@ -22,6 +22,12 @@ pipeline {
     stage('Docker Run') {
       steps {
         script {
+          bat """
+            @echo off
+            for /f %%i in ('docker ps -aq --filter "publish=${HOST_PORT}"') do docker rm -f %%i >NUL
+            docker rm -f ${CONTAINER_NAME} >NUL 2>&1
+            exit /b 0
+          """
           if (params.ENV_FILE == '.env') {
             withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
               bat "docker run -d -p ${HOST_PORT}:8000 --env-file \"%PRODUCTION_ENV_FILE%\" -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
@@ -83,6 +89,10 @@ pipeline {
       script {
         if (params.ENV_FILE == '.env.test') {
           bat returnStatus: true, label: 'Reset test database', script: "curl --fail --silent --show-error -X DELETE http://127.0.0.1:${HOST_PORT}/api/reset"
+        }
+        bat returnStatus: true, label: 'Capture Docker logs', script: "docker logs ${CONTAINER_NAME} > docker-${BUILD_NUMBER}.log 2>&1"
+        if (params.ENV_FILE == '.env.test') {
+          bat returnStatus: true, label: 'Remove test container', script: "docker rm -f ${CONTAINER_NAME}"
         }
       }
       publishHTML(target: [
