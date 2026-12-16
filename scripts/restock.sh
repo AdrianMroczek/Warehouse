@@ -22,41 +22,70 @@ URL=${2:-"http://127.0.0.1:8000/api/employee/products"}
 echo $URL
 echo $CSV
 
-grep -v '^$' "$CSV" | tail -n +2 | while IFS=',' read -r NAME PRICE QUANTITY CATEGORY || [ -n "$NAME" ]
-do
-  NAME=$(echo "$NAME" | tr -d '\r'| sed '1s/^\xEF\xBB\xBF//')
-  PRICE=$(echo "$PRICE" | tr -d '\r')
-  QUANTITY=$(echo "$QUANTITY" | tr -d '\r')
-  CATEGORY=$(echo "$CATEGORY" | tr -d '\r')
+if [ ! -f "$CSV" ]; then
+  echo "CSV file not found: $CSV" >&2
+  exit 1
+fi
 
-  if [ "$NAME" == "Name" ] || [ -z "$NAME" ]; then
+PYTHON_BIN=""
+if command -v python >/dev/null 2>&1; then
+  PYTHON_BIN=python
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN=python3
+else
+  echo "Python is required to generate JSON payloads safely." >&2
+  exit 1
+fi
+
+PAYLOAD=$(mktemp "${TMPDIR:-/tmp}/restock_payload.XXXXXX") || {
+  echo "Unable to create temporary payload file." >&2
+  exit 1
+}
+trap 'rm -f -- "$PAYLOAD"' EXIT HUP INT TERM
+
+while IFS=',' read -r NAME PRICE QUANTITY CATEGORY || [ -n "$NAME" ]; do
+  NAME=$(printf '%s' "$NAME" | tr -d '\r')
+  NAME=${NAME#$'\xef\xbb\xbf'}
+  PRICE=$(printf '%s' "$PRICE" | tr -d '\r')
+  QUANTITY=$(printf '%s' "$QUANTITY" | tr -d '\r')
+  CATEGORY=$(printf '%s' "$CATEGORY" | tr -d '\r')
+
+  if [ "$NAME" = "Name" ] || [ -z "$NAME" ]; then
     continue
   fi
 
-
   echo "Restocking item: $NAME, Price: $PRICE, Quantity: $QUANTITY, Category: $CATEGORY"
 
-  # Create temporary JSON payload file
-  cat <<EOF > payload.json
-{
-  "name": "$NAME",
-  "price": $PRICE,
-  "quantity": $QUANTITY,
-  "category_name": "$CATEGORY"
-}
-EOF
+  if ! "$PYTHON_BIN" - "$NAME" "$PRICE" "$QUANTITY" "$CATEGORY" "$PAYLOAD" <<'PY'
+import json
+import sys
 
-  curl --fail --silent --show-error -X 'POST' "$URL" \
-     -H 'Content-Type: application/json; charset=utf-8' \
-     --data-binary @payload.json || {
-    rm -f payload.json
+name, price, quantity, category, payload = sys.argv[1:]
+with open(payload, "w", encoding="utf-8") as output:
+    json.dump(
+        {
+            "name": name,
+            "price": float(price),
+            "quantity": int(quantity),
+            "category_name": category,
+        },
+        output,
+        ensure_ascii=False,
+    )
+PY
+  then
+    echo "Failed to generate JSON payload." >&2
     exit 1
-  }
+  fi
+
+  if ! curl --fail --silent --show-error -X 'POST' "$URL" \
+    -H 'Content-Type: application/json; charset=utf-8' \
+    --data-binary "@$PAYLOAD"; then
+    echo "Restock request failed for: $NAME" >&2
+    exit 1
+  fi
 
   echo -e "\n----------------------------"
-
-  # Remove temporary JSON payload file
-  rm payload.json
-done < "$CSV" || exit $?
+done < <(tail -n +2 "$CSV" | grep -v '^$')
 
 echo "$ENTRY_DATE" >> "$LOG_FILE"

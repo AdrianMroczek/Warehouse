@@ -13,6 +13,5 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
     )
 
-settings = Settings(
-    _env_file=os.getenv("WAREHOUSE_ENV_FILE", ".env")
-)
+
+settings = Settings(_env_file=os.getenv("WAREHOUSE_ENV_FILE", ".env"))

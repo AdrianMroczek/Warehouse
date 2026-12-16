@@ -63,6 +63,9 @@ The Warehouse Management System is a multi-phase learning project that implement
 ```
 Warehouse/
 ├── .env.test                # Test-environment configuration
+├── .github/
+│   └── workflows/
+│       └── pr_checks.yml    # Ruff lint and format checks
 ├── app/
 │   ├── config.py            # Central Pydantic settings
 │   ├── main_warehouse.py    # FastAPI application & endpoints
@@ -70,6 +73,7 @@ Warehouse/
 │   ├── templates/           # Jinja2 HTML templates
 │   └── static/              # CSS, JavaScript, assets
 ├── tests/
+│   ├── conftest.py          # Shared Pytest configuration
 │   ├── pages/               # Playwright page objects and API endpoints
 │   ├── sanity_tests/        # Deployment smoke tests
 │   └── final_tests/         # UI and API regression tests
@@ -83,6 +87,8 @@ Warehouse/
 ├── deployment_jenkinsfile   # Container deployment pipeline
 ├── tests_jenkinsfile        # Downstream test pipeline
 ├── Dockerfile               # Multi-stage Docker image
+├── ruff.toml                # Default Ruff configuration
+├── ruff.ci.toml             # CI Ruff configuration
 └── requirements.txt         # Python dependencies
 ```
 
@@ -293,14 +299,15 @@ Run **Build with Parameters** on `Warehouse_Deployment` and select `ENV_FILE`:
 The deployment pipeline:
 
 1. Builds an image tagged with the Jenkins build number.
-2. Starts the selected environment and waits until `/api/products` responds.
-3. Runs sanity seed and UI tests for `.env.test`.
-4. Starts `Warehouse_Tests`, waits for it, and propagates its result.
-5. Publishes HTML reports and archives screenshots and artifacts.
+2. Removes containers using `${CONTAINER_NAME}` and containers publishing `${HOST_PORT}`.
+3. Starts the selected environment and waits until `/api/products` responds.
+4. Runs sanity seed and UI tests for `.env.test`.
+5. Starts `Warehouse_Tests`, waits for it, and propagates its result.
+6. Publishes HTML reports and archives screenshots and artifacts.
 
-The final-test job resets the selected database, loads `scripts/dostawa.csv`, runs UI and API tests, and resets the database again in `post/always`. A successful run therefore leaves the application running with an empty database.
+The final-test job resets the selected database, loads `scripts/dostawa.csv`, and runs UI and API tests. In `post { always }`, the pipeline captures `docker-${BUILD_NUMBER}.log`; for `.env.test` it also resets the test database and removes the test container. The `.env` production container is kept running.
 
-> **Warning:** Selecting `.env` makes the test job reset and restock the database configured by `.env`. Use `.env.test` for disposable test data. The deployment pipeline intentionally does not stop or remove the running container; make the selected host port available before the next deployment.
+> **Warning:** Selecting `.env` makes the test job reset and restock the database configured by `.env`. Use `.env.test` for disposable test data.
 
 ## 📝 Development
 

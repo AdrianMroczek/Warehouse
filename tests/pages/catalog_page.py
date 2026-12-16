@@ -12,7 +12,7 @@ class CatalogPage:
         self.category_filter = page.locator("#categoryFilter")
         self.availability_filter = page.locator("#availabilityFilter")
 
-### Methods for locators and assertions ###
+    ### Methods for locators and assertions ###
     def set_name_filter(self, name: str):
         self.name_filter.fill(name)
 
@@ -32,18 +32,21 @@ class CatalogPage:
         product_names = self.page.locator("tbody tr td:first-child")
         expect(product_names).to_have_text(expected_names)
 
-### Action methods ###
+    ### Action methods ###
 
     def get_order_button_by_name(self, product_name: str):
-        return self.page.locator("tr").filter(has_text=product_name).get_by_role("button", name="Zamów")
+        return (
+            self.page.locator("tr")
+            .filter(has_text=product_name)
+            .get_by_role("button", name="Zamów")
+        )
 
     def order_product(self, product_name: str, quantity: int):
         row = self.page.locator("tr").filter(has_text=product_name)
         row.locator("input[type='number']").fill(str(quantity))
         self.get_order_button_by_name(product_name).click()
 
-
-### Check methods ###
+    ### Check methods ###
 
     def check_order_button_status(self, product_name: str, expected_status: str):
         button = self.get_order_button_by_name(product_name)
@@ -62,7 +65,9 @@ class CatalogPage:
         elif expected_availability == "available":
             expect(availability_cell).to_have_class("badge bg-success")
         else:
-            raise ValueError("Invalid expected availability. Use 'available' or 'not available'.")
+            raise ValueError(
+                "Invalid expected availability. Use 'available' or 'not available'."
+            )
 
     def check_amount(self, product_name: str, expected_amount: str):
         row = self.page.locator("tr").filter(has_text=product_name)

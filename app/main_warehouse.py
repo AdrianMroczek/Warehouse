@@ -33,6 +33,7 @@ class ProductCreate(BaseModel):
             raise ValueError("Name and category name must be non-empty")
         return normalized_value
 
+
 class CategoryCreate(BaseModel):
     name: str
 
@@ -41,14 +42,16 @@ class CategoryCreate(BaseModel):
     def validate_non_empty_name(cls, value: str) -> str:
         normalized_value = value.strip()
         if not normalized_value:
-            raise ValueError("Nazwa nie może być pusta")
+            raise ValueError("Name cannot be empty")
         return normalized_value
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Create database and tables on startup."""
     create_db_and_tables()
     yield
+
 
 app = FastAPI(
     title="Warehouse Management API",
@@ -58,12 +61,15 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 templates = Jinja2Templates(directory="app/templates")
 
+
 def get_session():
     """Open and close session for each request"""
     with Session(engine) as session:
         yield session
 
+
 # --- Admin Endpoints ---
+
 
 @app.post("/api/seed", tags=["Admin"])
 def seed_database(session: Session = Depends(get_session)):
@@ -81,14 +87,29 @@ def seed_database(session: Session = Depends(get_session)):
     session.refresh(cat_laptopy)
     session.refresh(cat_myszy)
 
-    p1 = Product(name="Lenovo Legion 27Q-10", price=799.99, quantity=20, category_id=cat_monitors.id)
-    p2 = Product(name="Samsung Odyssey G5", price=1799.99, quantity=15, category_id=cat_monitors.id)
-    p3 = Product(name="Logitech Lift", price=249.99, quantity=150, category_id=cat_myszy.id)
-    p4 = Product(name="ASUS ROG Strix G16", price=4999.99, quantity=7, category_id=cat_laptopy.id)
+    p1 = Product(
+        name="Lenovo Legion 27Q-10",
+        price=799.99,
+        quantity=20,
+        category_id=cat_monitors.id,
+    )
+    p2 = Product(
+        name="Samsung Odyssey G5",
+        price=1799.99,
+        quantity=15,
+        category_id=cat_monitors.id,
+    )
+    p3 = Product(
+        name="Logitech Lift", price=249.99, quantity=150, category_id=cat_myszy.id
+    )
+    p4 = Product(
+        name="ASUS ROG Strix G16", price=4999.99, quantity=7, category_id=cat_laptopy.id
+    )
     session.add_all([p1, p2, p3, p4])
     session.commit()
 
     return {"message": "Database seeding successful"}
+
 
 @app.delete("/api/reset", tags=["Admin"])
 def reset_database(session: Session = Depends(get_session)):
@@ -100,10 +121,16 @@ def reset_database(session: Session = Depends(get_session)):
     session.commit()
     return {"message": "Database reset successful"}
 
+
 # --- Client Endpoints ---
 
+
 @app.post("/api/products/{product_id}/order", tags=["Client"])
-def order_product(product_id: int, order_quantity: int = Query(gt=0), session: Session = Depends(get_session)):
+def order_product(
+    product_id: int,
+    order_quantity: int = Query(gt=0),
+    session: Session = Depends(get_session),
+):
     """Order a product by its ID."""
     product = session.get(Product, product_id)
     if not product:
@@ -119,7 +146,9 @@ def order_product(product_id: int, order_quantity: int = Query(gt=0), session: S
     session.refresh(product)
     return {"message": f"Ordered {product.name}", "remaining": product.quantity}
 
+
 # --- Employee Endpoints ---
+
 
 @app.post("/api/employee/products", tags=["Employee"])
 def add_product(product_in: ProductCreate, session: Session = Depends(get_session)):
@@ -160,6 +189,7 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
 
     return db_product
 
+
 @app.post("/api/employee/categories", tags=["Employee"])
 def add_category(category_in: CategoryCreate, session: Session = Depends(get_session)):
     """Add new category to the catalog."""
@@ -183,11 +213,11 @@ def add_category(category_in: CategoryCreate, session: Session = Depends(get_ses
 
 @app.get("/api/products", response_model=list[ProductRead], tags=["Employee"])
 def get_products(
-        session: Session = Depends(get_session),
-        category_id: int = None,
-        name: str = None,
-        max_price: float = None,
-        status: str = None
+    session: Session = Depends(get_session),
+    category_id: int = None,
+    name: str = None,
+    max_price: float = None,
+    status: str = None,
 ):
     statement = select(Product)
 
@@ -211,17 +241,18 @@ def get_products(
 
     return session.exec(statement).all()
 
+
 @app.get("/api/categories", response_model=list[CategoryRead], tags=["Employee"])
 def get_categories(session: Session = Depends(get_session)):
     """Retrieve all categories from db."""
     return session.exec(select(Category)).all()
 
-#--- HTML Endpoints ---
+
+# --- HTML Endpoints ---
 @app.get("/", response_class=HTMLResponse, tags=["UI"])
 def read_root(request: Request, session: Session = Depends(get_session)):
     """Render the main page with product listings."""
     products = session.exec(select(Product)).all()
     return templates.TemplateResponse(
-        "index.html",
-        {"request": request, "products": products}
+        "index.html", {"request": request, "products": products}
     )

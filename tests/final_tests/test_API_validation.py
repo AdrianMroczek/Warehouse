@@ -16,7 +16,10 @@ def test_order_non_positive(page, order_quantity):
     product_id = products_before[0]["id"]
     product_quantity_before = products_before[0]["quantity"]
 
-    response = page.request.post(api.api_create_order(product_id=product_id), params={"order_quantity": order_quantity})
+    response = page.request.post(
+        api.api_create_order(product_id=product_id),
+        params={"order_quantity": order_quantity},
+    )
     assert response.status == 422
 
     products_after = page.request.get(api.api_get_products()).json()
@@ -24,42 +27,48 @@ def test_order_non_positive(page, order_quantity):
 
     assert product_quantity_before == product_quantity_after
 
+
 @pytest.mark.parametrize("product_name", ["", "   "])
 def test_product_empty_name(page, product_name):
     api = ApiEndpoints(page.request)
 
-    response = page.request.post(api.api_add_product(),
+    response = page.request.post(
+        api.api_add_product(),
         data={
             "name": product_name,
             "price": 10.0,
             "quantity": 5,
-            "category_name": "Test"
-        }
+            "category_name": "Test",
+        },
     )
 
     assert response.status == 422
+
 
 @pytest.mark.parametrize("category_name", ["", "   "])
 def test_category_empty_name(page, category_name):
     api = ApiEndpoints(page.request)
 
-    response = page.request.post(api.api_add_product(),
+    response = page.request.post(
+        api.api_add_product(),
         data={
             "name": "Test Product",
             "price": 10.0,
             "quantity": 5,
-            "category_name": category_name
-        }
+            "category_name": category_name,
+        },
     )
 
     assert response.status == 422
+
 
 @pytest.mark.parametrize("price", [-0.01, -1])
 def test_rejects_negative_price(page, price):
     api = ApiEndpoints(page.request)
     products_before = page.request.get(api.api_get_products()).json()
 
-    response = page.request.post(api.api_add_product(),
+    response = page.request.post(
+        api.api_add_product(),
         data={
             "name": "Invalid price product",
             "price": price,
@@ -71,6 +80,7 @@ def test_rejects_negative_price(page, price):
     assert response.status == 422
     products_after = page.request.get(api.api_get_products()).json()
     assert products_after == products_before
+
 
 def test_accepts_zero_price(page):
     api = ApiEndpoints(page.request)
@@ -87,6 +97,7 @@ def test_accepts_zero_price(page):
 
     assert response.status == 200
     assert response.json()["price"] == 0
+
 
 def test_filter_by_0_price(page):
     api = ApiEndpoints(page.request)
@@ -105,11 +116,7 @@ def test_filter_by_0_price(page):
     free_product_id = free_product_response.json()["id"]
 
     all_products = page.request.get(api.api_get_products()).json()
-    expected_ids = {
-        product["id"]
-        for product in all_products
-        if product["price"] <= 0
-    }
+    expected_ids = {product["id"] for product in all_products if product["price"] <= 0}
 
     response = page.request.get(
         api.api_get_products(),
@@ -120,6 +127,7 @@ def test_filter_by_0_price(page):
     actual_ids = {product["id"] for product in response.json()}
     assert free_product_id in actual_ids
     assert actual_ids == expected_ids
+
 
 def test_rejects_stock_correction_below_zero(page):
     api = ApiEndpoints(page.request)
@@ -138,12 +146,11 @@ def test_rejects_stock_correction_below_zero(page):
     )
 
     products_after = page.request.get(api.api_get_products()).json()
-    product_after = next(
-        item for item in products_after if item["id"] == product["id"]
-    )
+    product_after = next(item for item in products_after if item["id"] == product["id"])
 
     assert response.status == 400
     assert product_after["quantity"] == product["quantity"]
+
 
 @pytest.mark.parametrize("category_name", ["", "   "])
 def test_rejects_empty_category_name(page, category_name):
@@ -160,6 +167,7 @@ def test_rejects_empty_category_name(page, category_name):
 
     categories_after = page.request.get(api.api_get_categories()).json()
     assert categories_after == categories_before
+
 
 def test_rejects_duplicate_category(page):
     api = ApiEndpoints(page.request)
@@ -180,6 +188,7 @@ def test_rejects_duplicate_category(page):
 
     assert duplicate_response.status == 409
     assert categories_after == categories_before
+
 
 def test_updates_existing_product_category_without_orphan(page):
     api = ApiEndpoints(page.request)
@@ -211,7 +220,9 @@ def test_updates_existing_product_category_without_orphan(page):
     expect(update_response).to_be_ok()
 
     products = page.request.get(api.api_get_products()).json()
-    updated_product = next(product for product in products if product["id"] == product_id)
+    updated_product = next(
+        product for product in products if product["id"] == product_id
+    )
     categories = page.request.get(api.api_get_categories()).json()
     created_category = next(
         category for category in categories if category["name"] == new_category
@@ -221,6 +232,7 @@ def test_updates_existing_product_category_without_orphan(page):
     assert updated_product["quantity"] == 5
     assert updated_product["category_id"] == created_category["id"]
     assert updated_product["category"]["id"] == created_category["id"]
+
 
 def test_subtract_stock(page):
     api = ApiEndpoints(page.request)
@@ -238,7 +250,11 @@ def test_subtract_stock(page):
     product_id = new_product_response.json()["id"]
 
     products_before = page.request.get(api.api_get_products()).json()
-    quantity_before = next(product["quantity"] for product in products_before if product["id"] == product_id)
+    quantity_before = next(
+        product["quantity"]
+        for product in products_before
+        if product["id"] == product_id
+    )
 
     response = page.request.post(
         api.api_add_product(),
@@ -251,9 +267,7 @@ def test_subtract_stock(page):
     )
 
     products_after = page.request.get(api.api_get_products()).json()
-    product_after = next(
-        item for item in products_after if item["id"] == product_id
-    )
+    product_after = next(item for item in products_after if item["id"] == product_id)
 
     assert response.status == 200
     assert product_after["quantity"] == quantity_before - 1

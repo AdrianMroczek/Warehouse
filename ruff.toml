@@ -1,5 +1,5 @@
 line-length = 88
-target-version = "py312"
+target-version = "py313"
 output-format = "full"
 exclude = [".git", ".venv", "__pycache__", "build", "dist"]
 
@@ -9,7 +9,6 @@ ignore = ["E501"]
 
 [lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"tests/**/*.py" = ["S101"]
 "app/main_warehouse.py" = ["B008"]
 
 [format]

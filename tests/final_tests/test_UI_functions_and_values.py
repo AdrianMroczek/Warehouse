@@ -10,7 +10,13 @@ def test_filtering(page):
     expect(page).to_have_title("Warehouse System - Widok Klienta")
     catalog.select_category("Laptopy")
     catalog.apply_filter()
-    catalog.products_list(["HP 15-FC0001NW", "ASUS TUF Gaming A16 FA608UH-R7165W 16", "DELL Inspiron 3530-8026 15.6"])
+    catalog.products_list(
+        [
+            "HP 15-FC0001NW",
+            "ASUS TUF Gaming A16 FA608UH-R7165W 16",
+            "DELL Inspiron 3530-8026 15.6",
+        ]
+    )
     catalog.select_availability("W magazynie")
     catalog.apply_filter()
     catalog.products_list(["HP 15-FC0001NW", "ASUS TUF Gaming A16 FA608UH-R7165W 16"])
@@ -20,6 +26,7 @@ def test_filtering(page):
     catalog.select_availability("Brak w magazynie")
     catalog.apply_filter()
     catalog.products_list(["DELL Inspiron 3530-8026 15.6"])
+
 
 def test_checking_values(page):
     catalog = CatalogPage(page)
@@ -32,6 +39,7 @@ def test_checking_values(page):
     catalog.check_availability("Corsair Katar Pro", "available")
     catalog.check_availability("Corsair Scimitar Elite", "not available")
     catalog.check_price("Corsair Katar Pro", "85.40")
+
 
 def test_ordering_product(page):
     catalog = CatalogPage(page)
@@ -48,6 +56,6 @@ def test_ordering_product(page):
     catalog.check_amount("ASUS TUF Gaming A16 FA608UH-R7165W 16", "6")
     catalog.order_product("ASUS TUF Gaming A16 FA608UH-R7165W 16", 6)
     catalog.check_availability("ASUS TUF Gaming A16 FA608UH-R7165W 16", "not available")
-    catalog.check_order_button_status("ASUS TUF Gaming A16 FA608UH-R7165W 16", "disabled")
-
-
+    catalog.check_order_button_status(
+        "ASUS TUF Gaming A16 FA608UH-R7165W 16", "disabled"
+    )
