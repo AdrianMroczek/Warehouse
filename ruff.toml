@@ -10,6 +10,7 @@ ignore = ["E501"]
 [lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "tests/**/*.py" = ["S101"]
+"app/main_warehouse.py" = ["B008"]
 
 [format]
 quote-style = "double"
