@@ -46,7 +46,7 @@ do
 }
 EOF
 
-  curl -s -X 'POST' "$URL" \
+  curl --fail --silent --show-error -X 'POST' "$URL" \
      -H 'Content-Type: application/json; charset=utf-8' \
      --data-binary @payload.json
 

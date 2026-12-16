@@ -7,17 +7,9 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, field_validator, Field
 from typing import List
 from fastapi.staticfiles import StaticFiles
+from app.config import settings
 import os
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
-class Settings(BaseSettings):
-    warehouse_enable_reset: bool = False
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-    )
-
-settings = Settings()
 
 class ProductCreate(BaseModel):
     name: str

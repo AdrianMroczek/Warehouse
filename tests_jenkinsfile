@@ -3,12 +3,14 @@ pipeline {
   environment {
     IMAGE_NAME = "warehouse-app"
     CONTAINER_NAME = "warehouse-app-container"
+    WAREHOUSE_ENV_FILE = ".env.test"
   }
   stages {
     stage('Prepare DB') {
       steps {
+        bat "curl --fail --silent --show-error -X DELETE http://127.0.0.1:8000/api/reset"
         dir('scripts') {
-          bat '"C:\\Program Files\\Git\\bin\\bash.exe" restock.sh'
+          bat '"C:\\Program Files\\Git\\bin\\bash.exe" restock.sh dostawa.csv http://127.0.0.1:8000/api/employee/products'
         }
       }
     }
@@ -21,8 +23,24 @@ pipeline {
   }
 post {
       always {
-        archiveArtifacts artifacts: 'test-results/**', allowEmptyArchive: true
-        bat "curl -X DELETE http://127.0.0.1:8000/api/reset"
+        publishHTML(target: [
+          allowMissing: true,
+          alwaysLinkToLastBuild: true,
+          keepAll: true,
+          reportDir: '.',
+          reportFiles: 'test_UI_functions_and_values.html',
+          reportName: 'Final UI Report'
+        ])
+        publishHTML(target: [
+          allowMissing: true,
+          alwaysLinkToLastBuild: true,
+          keepAll: true,
+          reportDir: '.',
+          reportFiles: 'test_API_validation.html',
+          reportName: 'Final API Report'
+        ])
+        archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test-results/**', allowEmptyArchive: true
+        bat returnStatus: true, label: 'Reset test database', script: 'curl --fail --silent --show-error -X DELETE http://127.0.0.1:8000/api/reset'
       }
     }
 }
