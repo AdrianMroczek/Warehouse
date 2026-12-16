@@ -12,6 +12,7 @@ def test_filter_by_max_price(page):
     catalog.apply_filter()
     catalog.products_list(["Logitech Lift"])
 
+
 def test_filter_by_category(page):
     catalog = CatalogPage(page)
     page.goto(f"{settings.warehouse_base_url}/")
@@ -19,6 +20,7 @@ def test_filter_by_category(page):
     catalog.select_category("Laptopy")
     catalog.apply_filter()
     catalog.products_list(["ASUS ROG Strix G16"])
+
 
 def test_double_filter(page):
     catalog = CatalogPage(page)
@@ -28,5 +30,3 @@ def test_double_filter(page):
     catalog.select_category("Monitory")
     catalog.apply_filter()
     catalog.products_list(["Lenovo Legion 27Q-10"])
-
-

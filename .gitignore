@@ -6,4 +6,4 @@ output.xml
 report.html
 test-results/
 .env
-.db
+*.db

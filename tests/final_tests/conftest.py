@@ -9,6 +9,7 @@ def browser_context_args(browser_context_args):
         "viewport": {"width": 1920, "height": 1080},
     }
 
+
 @pytest.fixture(scope="function", autouse=True)
 def auto_screenshot(page, request):
     yield
