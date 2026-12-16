@@ -1,9 +1,10 @@
 from playwright.sync_api import expect
 from tests.pages.catalog_page import CatalogPage
+from app.config import settings
 
 def test_filtering(page):
     catalog = CatalogPage(page)
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(f"{settings.warehouse_base_url}/")
     expect(page).to_have_title("Warehouse System - Widok Klienta")
     catalog.select_category("Laptopy")
     catalog.apply_filter()
@@ -20,7 +21,7 @@ def test_filtering(page):
 
 def test_checking_values(page):
     catalog = CatalogPage(page)
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(f"{settings.warehouse_base_url}/")
     expect(page).to_have_title("Warehouse System - Widok Klienta")
     catalog.set_name_filter("Corsair")
     catalog.apply_filter()
@@ -32,7 +33,7 @@ def test_checking_values(page):
 
 def test_ordering_product(page):
     catalog = CatalogPage(page)
-    page.goto("http://127.0.0.1:8000/")
+    page.goto(f"{settings.warehouse_base_url}/")
     expect(page).to_have_title("Warehouse System - Widok Klienta")
     catalog.select_category("Laptopy")
     catalog.apply_filter()
