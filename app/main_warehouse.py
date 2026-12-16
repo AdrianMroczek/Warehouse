@@ -1,5 +1,4 @@
 from contextlib import asynccontextmanager
-from typing import List
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
@@ -182,7 +181,7 @@ def add_category(category_in: CategoryCreate, session: Session = Depends(get_ses
     return category
 
 
-@app.get("/api/products", response_model=List[ProductRead], tags=["Employee"])
+@app.get("/api/products", response_model=list[ProductRead], tags=["Employee"])
 def get_products(
         session: Session = Depends(get_session),
         category_id: int = None,
@@ -212,7 +211,7 @@ def get_products(
 
     return session.exec(statement).all()
 
-@app.get("/api/categories", response_model=List[CategoryRead], tags=["Employee"])
+@app.get("/api/categories", response_model=list[CategoryRead], tags=["Employee"])
 def get_categories(session: Session = Depends(get_session)):
     """Retrieve all categories from db."""
     return session.exec(select(Category)).all()

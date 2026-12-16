@@ -1,6 +1,8 @@
 from playwright.sync_api import expect
-from tests.pages.catalog_page import CatalogPage
+
 from app.config import settings
+from tests.pages.catalog_page import CatalogPage
+
 
 def test_filter_by_max_price(page):
     catalog = CatalogPage(page)
