@@ -1,6 +1,10 @@
-from playwright.sync_api import expect
-from tests.pages.api_enpoints import ApiEndpoints
+from uuid import uuid4
+
 import pytest
+from playwright.sync_api import expect
+
+from tests.pages.api_enpoints import ApiEndpoints
+
 
 @pytest.mark.parametrize("order_quantity", [0, -1])
 def test_order_non_positive(page, order_quantity):
@@ -156,6 +160,67 @@ def test_rejects_empty_category_name(page, category_name):
 
     categories_after = page.request.get(api.api_get_categories()).json()
     assert categories_after == categories_before
+
+def test_rejects_duplicate_category(page):
+    api = ApiEndpoints(page.request)
+    category_name = f"Duplicate category {uuid4()}"
+
+    first_response = page.request.post(
+        api.api_add_category(),
+        data={"name": category_name},
+    )
+    expect(first_response).to_be_ok()
+
+    categories_before = page.request.get(api.api_get_categories()).json()
+    duplicate_response = page.request.post(
+        api.api_add_category(),
+        data={"name": category_name},
+    )
+    categories_after = page.request.get(api.api_get_categories()).json()
+
+    assert duplicate_response.status == 409
+    assert categories_after == categories_before
+
+def test_updates_existing_product_category_without_orphan(page):
+    api = ApiEndpoints(page.request)
+    product_name = f"Category update product {uuid4()}"
+    original_category = f"Original category {uuid4()}"
+    new_category = f"New category {uuid4()}"
+
+    create_response = page.request.post(
+        api.api_add_product(),
+        data={
+            "name": product_name,
+            "price": 10.0,
+            "quantity": 2,
+            "category_name": original_category,
+        },
+    )
+    expect(create_response).to_be_ok()
+    product_id = create_response.json()["id"]
+
+    update_response = page.request.post(
+        api.api_add_product(),
+        data={
+            "name": product_name,
+            "price": 12.5,
+            "quantity": 3,
+            "category_name": new_category,
+        },
+    )
+    expect(update_response).to_be_ok()
+
+    products = page.request.get(api.api_get_products()).json()
+    updated_product = next(product for product in products if product["id"] == product_id)
+    categories = page.request.get(api.api_get_categories()).json()
+    created_category = next(
+        category for category in categories if category["name"] == new_category
+    )
+
+    assert updated_product["price"] == 12.5
+    assert updated_product["quantity"] == 5
+    assert updated_product["category_id"] == created_category["id"]
+    assert updated_product["category"]["id"] == created_category["id"]
 
 def test_subtract_stock(page):
     api = ApiEndpoints(page.request)

@@ -1,14 +1,23 @@
-from fastapi import FastAPI, Depends, HTTPException, Request, Query
-from sqlmodel import Session, select, delete
 from contextlib import asynccontextmanager
-from app.database import engine, Category, Product, create_db_and_tables, CategoryRead, ProductRead
-from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, field_validator, Field
 from typing import List
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, delete, select
+
 from app.config import settings
-import os
+from app.database import (
+    Category,
+    CategoryRead,
+    Product,
+    ProductRead,
+    create_db_and_tables,
+    engine,
+)
 
 
 class ProductCreate(BaseModel):
@@ -131,24 +140,22 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
     if not category:
         category = Category(name=product_in.category_name)
         session.add(category)
-        session.commit()
-        session.refresh(category)
+        session.flush()
 
     if existing_product:
         existing_product.quantity = new_quantity
         existing_product.price = product_in.price
-        session.add(existing_product)
+        existing_product.category_id = category.id
         db_product = existing_product
     else:
-
         db_product = Product(
-        name=product_in.name,
-        price=product_in.price,
-        quantity=new_quantity,
-        category_id=category.id
-    )
+            name=product_in.name,
+            price=product_in.price,
+            quantity=new_quantity,
+            category_id=category.id,
+        )
+        session.add(db_product)
 
-    session.add(db_product)
     session.commit()
     session.refresh(db_product)
 
@@ -157,9 +164,20 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
 @app.post("/api/employee/categories", tags=["Employee"])
 def add_category(category_in: CategoryCreate, session: Session = Depends(get_session)):
     """Add new category to the catalog."""
+    statement = select(Category).where(Category.name == category_in.name)
+    if session.exec(statement).first():
+        raise HTTPException(status_code=409, detail="Category already exists")
+
     category = Category(name=category_in.name)
     session.add(category)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Category already exists",
+        ) from exc
     session.refresh(category)
     return category
 
