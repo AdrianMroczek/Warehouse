@@ -34,7 +34,7 @@ pipeline {
           @echo off
           for /L %%i in (1,1,30) do (
             curl --fail --silent http://127.0.0.1:${HOST_PORT}/api/products >NUL && exit /b 0
-            timeout /t 2 /nobreak >NUL
+            powershell -NoProfile -Command "Start-Sleep -Seconds 2"
           )
           echo Application did not become ready
           exit /b 1
