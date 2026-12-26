@@ -16,7 +16,7 @@ pipeline {
   stages {
     stage('Docker Build') {
       steps {
-        sh 'docker build -t "$IMAGE_NAME" .'
+        sh 'docker buildx build --load -t "$IMAGE_NAME" .'
       }
     }
     stage('Docker Run') {
