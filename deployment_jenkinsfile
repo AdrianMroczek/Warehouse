@@ -16,35 +16,79 @@ pipeline {
   stages {
     stage('Docker Build') {
       steps {
-        bat "docker build -t ${IMAGE_NAME} ."
+        sh 'docker build -t "$IMAGE_NAME" .'
       }
     }
     stage('Docker Run') {
       steps {
         script {
-          bat """
-            @echo off
-            for /f %%i in ('docker ps -aq --filter "publish=${HOST_PORT}"') do docker rm -f %%i >NUL
-            docker rm -f ${CONTAINER_NAME} >NUL 2>&1
-            exit /b 0
-          """
+          sh '''
+            docker ps -aq --filter "publish=$HOST_PORT" |
+              while IFS= read -r container_id; do
+                [ -n "$container_id" ] && docker rm -f "$container_id"
+              done
+            docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+          '''
+          def appNetwork = sh(
+            label: 'Resolve Jenkins Docker network',
+            script: '''docker inspect \
+              --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' \
+              "$HOSTNAME" | head -n 1''',
+            returnStdout: true
+          ).trim()
+          if (!appNetwork) {
+            error('Unable to determine the Jenkins Docker network.')
+          }
           if (params.ENV_FILE == '.env') {
             withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
-              bat "docker run -d -p ${HOST_PORT}:8000 --env-file \"%PRODUCTION_ENV_FILE%\" -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
+              sh """
+                docker run -d \
+                  --network '$appNetwork' \
+                  -p "\$HOST_PORT:8000" \
+                  --env-file "\$PRODUCTION_ENV_FILE" \
+                  -e "WAREHOUSE_ENV_FILE=\$WAREHOUSE_ENV_FILE" \
+                  --name "\$CONTAINER_NAME" \
+                  "\$IMAGE_NAME"
+              """
             }
           } else {
-            bat "docker run -d -p ${HOST_PORT}:8000 --env-file ${WAREHOUSE_ENV_FILE} -e WAREHOUSE_ENV_FILE=${WAREHOUSE_ENV_FILE} --name ${CONTAINER_NAME} ${IMAGE_NAME}"
+            sh """
+              docker run -d \
+                --network '$appNetwork' \
+                -p "\$HOST_PORT:8000" \
+                --env-file "\$WAREHOUSE_ENV_FILE" \
+                -e "WAREHOUSE_ENV_FILE=\$WAREHOUSE_ENV_FILE" \
+                --name "\$CONTAINER_NAME" \
+                "\$IMAGE_NAME"
+            """
           }
+          def appIp = sh(
+            label: 'Resolve application container address',
+            script: '''docker inspect \
+              --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
+              "$CONTAINER_NAME"''',
+            returnStdout: true
+          ).trim()
+          if (!appIp) {
+            error('Unable to determine the application container address.')
+          }
+          env.WAREHOUSE_BASE_URL = "http://${appIp}:8000"
         }
-        bat """
-          @echo off
-          for /L %%i in (1,1,30) do (
-            curl --fail --silent http://127.0.0.1:${HOST_PORT}/api/products >NUL && exit /b 0
-            powershell -NoProfile -Command "Start-Sleep -Seconds 2"
-          )
-          echo Application did not become ready
-          exit /b 1
-        """
+        sh '''
+          attempt=1
+          while [ "$attempt" -le 30 ]; do
+            if curl --fail --silent "$WAREHOUSE_BASE_URL/api/products" >/dev/null; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              break
+            fi
+            sleep 2
+            attempt=$((attempt + 1))
+          done
+          echo "Application did not become ready"
+          exit 1
+        '''
       }
     }
     stage('Prepare Host') {
@@ -52,9 +96,12 @@ pipeline {
         expression { params.ENV_FILE == '.env.test' }
       }
       steps {
-        bat "python -m pip install --upgrade pip"
-        bat "python -m pip install -r requirements.txt"
-        bat "python -m playwright install"
+        sh '''
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m playwright install chromium
+        '''
       }
     }
     stage('Sanity Seeding Test') {
@@ -62,7 +109,7 @@ pipeline {
         expression { params.ENV_FILE == '.env.test' }
       }
       steps {
-        bat "python -m pytest tests/sanity_tests/test_seeding.py --html=report_seeding.html --self-contained-html"
+        sh '.venv/bin/python -m pytest tests/sanity_tests/test_seeding.py --html=report_seeding.html --self-contained-html'
       }
     }
     stage('Sanity UI Test') {
@@ -70,7 +117,7 @@ pipeline {
         expression { params.ENV_FILE == '.env.test' }
       }
       steps {
-        bat "python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html"
+        sh '.venv/bin/python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html'
       }
     }
     stage('Run Final Tests') {
@@ -88,11 +135,11 @@ pipeline {
     always {
       script {
         if (params.ENV_FILE == '.env.test') {
-          bat returnStatus: true, label: 'Reset test database', script: "curl --fail --silent --show-error -X DELETE http://127.0.0.1:${HOST_PORT}/api/reset"
+          sh returnStatus: true, label: 'Reset test database', script: 'curl --fail --silent --show-error -X DELETE "$WAREHOUSE_BASE_URL/api/reset"'
         }
-        bat returnStatus: true, label: 'Capture Docker logs', script: "docker logs ${CONTAINER_NAME} > docker-${BUILD_NUMBER}.log 2>&1"
+        sh returnStatus: true, label: 'Capture Docker logs', script: 'docker logs "$CONTAINER_NAME" > "docker-$BUILD_NUMBER.log" 2>&1'
         if (params.ENV_FILE == '.env.test') {
-          bat returnStatus: true, label: 'Remove test container', script: "docker rm -f ${CONTAINER_NAME}"
+          sh returnStatus: true, label: 'Remove test container', script: 'docker rm -f "$CONTAINER_NAME"'
         }
       }
       publishHTML(target: [

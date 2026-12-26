@@ -276,6 +276,12 @@ The repository defines two connected Jenkins jobs:
 - `Warehouse_Deployment` uses `deployment_jenkinsfile`.
 - `Warehouse_Tests` uses `tests_jenkinsfile`.
 
+The Jenkinsfiles use Linux shell commands and are intended for Jenkins running in a
+Linux container. The container must provide `git`, `docker` CLI, `curl`, `python3`,
+`python3-venv`, Bash, and Playwright's Chromium system dependencies. Mount the
+Docker daemon socket into the Jenkins container and ensure the `jenkins` user can
+access it.
+
 `Warehouse_Tests` should be triggered only by `Warehouse_Deployment`; disable a separate SCM, webhook, or upstream trigger for that job to avoid duplicate test runs.
 
 ### Production credential
@@ -304,6 +310,10 @@ The deployment pipeline:
 4. Runs sanity seed and UI tests for `.env.test`.
 5. Starts `Warehouse_Tests`, waits for it, and propagates its result.
 6. Publishes HTML reports and archives screenshots and artifacts.
+
+Jenkins connects to the application through its container IP on the same Docker
+network. The published host ports remain available for browser access outside
+Jenkins.
 
 The final-test job resets the selected database, loads `scripts/dostawa.csv`, and runs UI and API tests. In `post { always }`, the pipeline captures `docker-${BUILD_NUMBER}.log`; for `.env.test` it also resets the test database and removes the test container. The `.env` production container is kept running.
 

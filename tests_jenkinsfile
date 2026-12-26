@@ -8,48 +8,72 @@ pipeline {
     )
   }
   environment {
-    IMAGE_NAME = "warehouse-app"
-    CONTAINER_NAME = "warehouse-app-container"
+    CONTAINER_NAME = "${params.ENV_FILE == '.env.test' ? 'warehouse-app-test' : 'warehouse-app-prod'}"
     WAREHOUSE_ENV_FILE = "${params.ENV_FILE}"
-    HOST_PORT = "${params.ENV_FILE == '.env.test' ? '8001' : '8000'}"
-    WAREHOUSE_BASE_URL = "http://127.0.0.1:${params.ENV_FILE == '.env.test' ? '8001' : '8000'}"
   }
   stages {
+    stage('Resolve App URL') {
+      steps {
+        script {
+          def appIp = sh(
+            label: 'Resolve application container address',
+            script: '''docker inspect \
+              --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
+              "$CONTAINER_NAME"''',
+            returnStdout: true
+          ).trim()
+          if (!appIp) {
+            error('Unable to determine the application container address.')
+          }
+          env.WAREHOUSE_BASE_URL = "http://${appIp}:8000"
+        }
+      }
+    }
+    stage('Prepare Host') {
+      steps {
+        sh '''
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m playwright install chromium
+        '''
+      }
+    }
     stage('Prepare DB') {
       steps {
-        bat 'curl --fail --silent --show-error -X DELETE %WAREHOUSE_BASE_URL%/api/reset'
+        sh 'curl --fail --silent --show-error -X DELETE "$WAREHOUSE_BASE_URL/api/reset"'
         dir('scripts') {
-          bat '"C:\\Program Files\\Git\\bin\\bash.exe" restock.sh dostawa.csv %WAREHOUSE_BASE_URL%/api/employee/products'
+          sh 'bash restock.sh dostawa.csv "$WAREHOUSE_BASE_URL/api/employee/products"'
         }
       }
     }
     stage('Run Test') {
       steps {
-        bat "python -m pytest tests/final_tests/test_UI_functions_and_values.py --html=test_UI_functions_and_values.html --self-contained-html"
-        bat "python -m pytest tests/final_tests/test_API_validation.py --html=test_API_validation.html --self-contained-html"
+        sh '.venv/bin/python -m pytest tests/final_tests/test_UI_functions_and_values.py --html=test_UI_functions_and_values.html --self-contained-html'
+        sh '.venv/bin/python -m pytest tests/final_tests/test_API_validation.py --html=test_API_validation.html --self-contained-html'
       }
     }
   }
-post {
-      always {
-        publishHTML(target: [
-          allowMissing: true,
-          alwaysLinkToLastBuild: true,
-          keepAll: true,
-          reportDir: '.',
-          reportFiles: 'test_UI_functions_and_values.html',
-          reportName: 'Final UI Report'
-        ])
-        publishHTML(target: [
-          allowMissing: true,
-          alwaysLinkToLastBuild: true,
-          keepAll: true,
-          reportDir: '.',
-          reportFiles: 'test_API_validation.html',
-          reportName: 'Final API Report'
-        ])
-        archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test-results/**', allowEmptyArchive: true
-        bat returnStatus: true, label: 'Reset database after tests', script: 'curl --fail --silent --show-error -X DELETE %WAREHOUSE_BASE_URL%/api/reset'
-      }
+  post {
+    always {
+      publishHTML(target: [
+        allowMissing: true,
+        alwaysLinkToLastBuild: true,
+        keepAll: true,
+        reportDir: '.',
+        reportFiles: 'test_UI_functions_and_values.html',
+        reportName: 'Final UI Report'
+      ])
+      publishHTML(target: [
+        allowMissing: true,
+        alwaysLinkToLastBuild: true,
+        keepAll: true,
+        reportDir: '.',
+        reportFiles: 'test_API_validation.html',
+        reportName: 'Final API Report'
+      ])
+      archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test-results/**', allowEmptyArchive: true
+      sh returnStatus: true, label: 'Reset database after tests', script: 'curl --fail --silent --show-error -X DELETE "$WAREHOUSE_BASE_URL/api/reset"'
     }
+  }
 }
