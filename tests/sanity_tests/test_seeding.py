@@ -1,17 +1,10 @@
-from playwright.sync_api import expect
-
-from tests.pages.api_enpoints import ApiEndpoints
-
-
-def test_api_seed(page):
-    api = ApiEndpoints(page.request)
+def test_api_seed(api_client):
     # Seed the database
-    responses = page.request.post(api.api_seed())
-    expect(responses).to_be_ok()
+    response = api_client.seed()
+    assert response.ok
 
 
-def test_check_seeded_categories(page):
-    api = ApiEndpoints(page.request)
+def test_check_seeded_categories(api_client):
 
     expected_categories = [
         {"id": 1, "name": "Monitory"},
@@ -19,16 +12,15 @@ def test_check_seeded_categories(page):
         {"id": 3, "name": "Myszy"},
     ]
     # Check if the seeded data is present
-    response = page.request.get(api.api_get_categories())
-    expect(response).to_be_ok()
+    response = api_client.get_categories()
+    assert response.ok
 
     actual_categories = response.json()
 
     assert actual_categories == expected_categories
 
 
-def test_check_seeded_products(page):
-    api = ApiEndpoints(page.request)
+def test_check_seeded_products(api_client):
 
     expected_products = [
         {
@@ -66,8 +58,8 @@ def test_check_seeded_products(page):
     ]
 
     # Check if the seeded data is present
-    response = page.request.get(api.api_get_products())
-    expect(response).to_be_ok()
+    response = api_client.get_products()
+    assert response.ok
 
     actual_products = response.json()
 
