@@ -13,8 +13,8 @@ def browser_context_args(browser_context_args):
 @pytest.fixture(scope="function", autouse=True)
 def auto_screenshot(request):
     if "page" in request.fixturenames:
-        yield
         page = request.getfixturevalue("page")
+        yield
         page.screenshot(path=f"test-results/screenshots/{request.node.name}.png")
     else:
         yield
