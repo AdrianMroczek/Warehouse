@@ -278,9 +278,10 @@ The repository defines two connected Jenkins jobs:
 
 The Jenkinsfiles use Linux shell commands and are intended for Jenkins running in a
 Linux container. The container must provide `git`, Docker CLI with Buildx, `curl`, `python3`,
-`python3-venv`, Bash, and Playwright's Chromium system dependencies. Mount the
-Docker daemon socket into the Jenkins container and ensure the `jenkins` user can
-access it.
+`python3-venv`, Bash, and Playwright's Chromium system dependencies. The
+Playwright browser cache must be writable by the `jenkins` user. Mount the Docker
+daemon socket into the Jenkins container and ensure the `jenkins` user can access
+it.
 
 `Warehouse_Tests` should be triggered only by `Warehouse_Deployment`; disable a separate SCM, webhook, or upstream trigger for that job to avoid duplicate test runs.
 
