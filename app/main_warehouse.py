@@ -5,6 +5,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, delete, select
 
@@ -12,8 +13,15 @@ from app.config import settings
 from app.database import (
     Category,
     CategoryRead,
+    MovementType,
+    Order,
+    OrderItem,
+    OrderRead,
+    OrderStatus,
     Product,
     ProductRead,
+    StockMovement,
+    StockMovementRead,
     create_db_and_tables,
     engine,
 )
@@ -116,6 +124,9 @@ def reset_database(session: Session = Depends(get_session)):
     """Deletes all data from the database."""
     if not settings.warehouse_enable_reset:
         raise HTTPException(status_code=404, detail="Not found")
+    session.exec(delete(StockMovement))
+    session.exec(delete(OrderItem))
+    session.exec(delete(Order))
     session.exec(delete(Product))
     session.exec(delete(Category))
     session.commit()
@@ -137,14 +148,51 @@ def order_product(
         raise HTTPException(status_code=404, detail="Product not found")
     if product.quantity <= 0:
         raise HTTPException(status_code=400, detail="Out of stock")
-    if order_quantity > product.quantity:
+    stmt = (
+        update(Product)
+        .where(Product.id == product_id, Product.quantity >= order_quantity)
+        .values(quantity=Product.quantity - order_quantity)
+    )
+    result = session.exec(stmt)
+    if result.rowcount == 0:
         raise HTTPException(status_code=400, detail="Insufficient stock available")
-
-    product.quantity -= order_quantity
-    session.add(product)
-    session.commit()
     session.refresh(product)
-    return {"message": f"Ordered {product.name}", "remaining": product.quantity}
+    unit_price = product.price
+    remaining = product.quantity
+
+    order = Order(
+        status=OrderStatus.CREATED,
+        total_amount=unit_price * order_quantity,
+    )
+    session.add(order)
+    session.flush()
+
+    order_item = OrderItem(
+        order_id=order.id,
+        product_id=product.id,
+        quantity=order_quantity,
+        unit_price=unit_price,
+    )
+    movement = StockMovement(
+        product_id=product.id,
+        order_id=order.id,
+        movement_type=MovementType.ORDER,
+        quantity_delta=-order_quantity,
+        quantity_after=remaining,
+    )
+    product_name = product.name
+    order_id = order.id
+    session.add_all([order_item, movement])
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    return {
+        "message": f"Ordered {product_name}",
+        "remaining": remaining,
+        "order_id": order_id,
+    }
 
 
 # --- Employee Endpoints ---
@@ -155,9 +203,7 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
     """Add new product to the catalog."""
     statement_prod = select(Product).where(Product.name == product_in.name)
     existing_product = session.exec(statement_prod).first()
-    current_quantity = existing_product.quantity if existing_product else 0
-    new_quantity = current_quantity + product_in.quantity
-    if new_quantity < 0:
+    if not existing_product and product_in.quantity < 0:
         raise HTTPException(
             status_code=400,
             detail="Stock quantity cannot be negative",
@@ -171,20 +217,80 @@ def add_product(product_in: ProductCreate, session: Session = Depends(get_sessio
         session.flush()
 
     if existing_product:
-        existing_product.quantity = new_quantity
-        existing_product.price = product_in.price
-        existing_product.category_id = category.id
+        stmt = (
+            update(Product)
+            .where(
+                Product.id == existing_product.id,
+                Product.quantity + product_in.quantity >= 0,
+            )
+            .values(
+                quantity=Product.quantity + product_in.quantity,
+                price=product_in.price,
+                category_id=category.id,
+            )
+        )
+        result = session.exec(stmt)
+        if result.rowcount == 0:
+            session.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail="Stock quantity cannot be negative",
+            )
+        session.refresh(existing_product)
         db_product = existing_product
+
+        if product_in.quantity != 0:
+            movement_type = (
+                MovementType.RESTOCK
+                if product_in.quantity > 0
+                else MovementType.ADJUSTMENT
+            )
+            session.add(
+                StockMovement(
+                    product_id=db_product.id,
+                    movement_type=movement_type,
+                    quantity_delta=product_in.quantity,
+                    quantity_after=db_product.quantity,
+                )
+            )
     else:
         db_product = Product(
             name=product_in.name,
             price=product_in.price,
-            quantity=new_quantity,
+            quantity=product_in.quantity,
             category_id=category.id,
         )
         session.add(db_product)
+        try:
+            session.flush()
+        except IntegrityError as exc:
+            session.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Product already exists",
+            ) from exc
 
-    session.commit()
+        session.add(
+            StockMovement(
+                product_id=db_product.id,
+                movement_type=MovementType.INITIAL_STOCK,
+                quantity_delta=product_in.quantity,
+                quantity_after=product_in.quantity,
+            )
+        )
+
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Product already exists",
+        ) from exc
+    except Exception:
+        session.rollback()
+        raise
+
     session.refresh(db_product)
 
     return db_product
@@ -246,6 +352,78 @@ def get_products(
 def get_categories(session: Session = Depends(get_session)):
     """Retrieve all categories from db."""
     return session.exec(select(Category)).all()
+
+
+@app.get("/api/orders", response_model=list[OrderRead], tags=["Employee"])
+def get_orders(session: Session = Depends(get_session)):
+    """Retrieve all orders from db."""
+    return session.exec(select(Order)).all()
+
+
+@app.get("/api/orders/{order_id}", response_model=OrderRead, tags=["Employee"])
+def get_order(order_id: int, session: Session = Depends(get_session)):
+    """Retrieve a specific order by its ID."""
+    order = session.get(Order, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+
+@app.post("/api/orders/{order_id}/cancel", response_model=OrderRead, tags=["Employee"])
+def cancel_order(order_id: int, session: Session = Depends(get_session)):
+    """Cancel a specific order by its ID."""
+    order = session.get(Order, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    stmt = (
+        update(Order)
+        .where(Order.id == order_id, Order.status != OrderStatus.CANCELLED)
+        .values(status=OrderStatus.CANCELLED)
+    )
+    result = session.exec(stmt)
+    if result.rowcount == 0:
+        raise HTTPException(status_code=409, detail="Failed to cancel the order")
+    movement_type = MovementType.ORDER_CANCEL
+    for item in order.items:
+        session.exec(
+            update(Product)
+            .where(Product.id == item.product_id)
+            .values(quantity=Product.quantity + item.quantity)
+        )
+        product = session.get(Product, item.product_id)
+        session.refresh(product)
+        movement = StockMovement(
+            product_id=item.product_id,
+            order_id=order.id,
+            movement_type=movement_type,
+            quantity_delta=item.quantity,
+            quantity_after=product.quantity,
+        )
+        session.add(movement)
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(order)
+    return order
+
+
+@app.get(
+    "/api/stock-movements", response_model=list[StockMovementRead], tags=["Employee"]
+)
+def get_stock_movements(
+    session: Session = Depends(get_session),
+    product_id: int | None = None,
+    movement_type: MovementType | None = None,
+):
+    """Retrieve all stock movements from db."""
+    query = select(StockMovement)
+    if product_id is not None:
+        query = query.where(StockMovement.product_id == product_id)
+    if movement_type is not None:
+        query = query.where(StockMovement.movement_type == movement_type)
+    return session.exec(query).all()
 
 
 # --- HTML Endpoints ---
