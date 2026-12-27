@@ -120,9 +120,9 @@ pipeline {
         sh '.venv/bin/python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html'
       }
     }
-    stage('Run Final Tests') {
+    stage('Run Basic Acceptance Tests') {
       steps {
-        build job: 'Warehouse_Tests',
+        build job: 'Warehouse_BAT_Tests',
           wait: true,
           propagate: true,
           parameters: [
