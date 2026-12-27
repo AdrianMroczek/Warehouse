@@ -47,10 +47,10 @@ pipeline {
         }
       }
     }
-    stage('Run Test') {
+    stage('Run Basic Acceptance Tests') {
       steps {
-        sh '.venv/bin/python -m pytest tests/final_tests/test_UI_functions_and_values.py --html=test_UI_functions_and_values.html --self-contained-html'
-        sh '.venv/bin/python -m pytest tests/final_tests/test_API_validation.py --html=test_API_validation.html --self-contained-html'
+        sh '.venv/bin/python -m pytest tests/BAT_tests/test_UI_functions_and_values.py --html=test_UI_functions_and_values.html --self-contained-html'
+        sh '.venv/bin/python -m pytest tests/BAT_tests/test_API_validation.py --html=test_API_validation.html --self-contained-html'
       }
     }
   }
@@ -62,7 +62,7 @@ pipeline {
         keepAll: true,
         reportDir: '.',
         reportFiles: 'test_UI_functions_and_values.html',
-        reportName: 'Final UI Report'
+        reportName: 'Basic Acceptance UI Report'
       ])
       publishHTML(target: [
         allowMissing: true,
@@ -70,7 +70,7 @@ pipeline {
         keepAll: true,
         reportDir: '.',
         reportFiles: 'test_API_validation.html',
-        reportName: 'Final API Report'
+        reportName: 'Basic Acceptance API Report'
       ])
       archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test-results/**', allowEmptyArchive: true
       sh returnStatus: true, label: 'Reset database after tests', script: 'curl --fail --silent --show-error -X DELETE "$WAREHOUSE_BASE_URL/api/reset"'
