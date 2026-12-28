@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.database import Category, Order, OrderItem, Product, StockMovement
+from app.models import Category, Order, OrderItem, Product, StockMovement
 from app.main_warehouse import order_product
 from tests.pages.api_client import WarehouseApiClient
 

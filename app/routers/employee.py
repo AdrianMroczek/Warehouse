@@ -1,0 +1,84 @@
+from fastapi import APIRouter, Depends
+from sqlmodel import Session
+
+from app.database import get_session
+from app.models import MovementType
+from app.schemas import (
+    CategoryCreate,
+    CategoryRead,
+    OrderRead,
+    ProductCreate,
+    ProductRead,
+    StockMovementRead,
+)
+from app.services import catalog as catalog_service
+from app.services import orders as orders_service
+
+router = APIRouter(tags=["Employee"])
+
+
+@router.post("/api/employee/products")
+def add_product(product_in: ProductCreate, session: Session = Depends(get_session)):
+    """Add new product to the catalog."""
+    return catalog_service.add_product(session=session, product_in=product_in)
+
+
+@router.post("/api/employee/categories")
+def add_category(category_in: CategoryCreate, session: Session = Depends(get_session)):
+    """Add new category to the catalog."""
+    return catalog_service.add_category(session=session, category_in=category_in)
+
+
+@router.get("/api/products", response_model=list[ProductRead])
+def get_products(
+    session: Session = Depends(get_session),
+    category_id: int | None = None,
+    name: str | None = None,
+    max_price: float | None = None,
+    status: str | None = None,
+):
+    return catalog_service.get_products(
+        session=session,
+        category_id=category_id,
+        name=name,
+        max_price=max_price,
+        status=status,
+    )
+
+
+@router.get("/api/categories", response_model=list[CategoryRead])
+def get_categories(session: Session = Depends(get_session)):
+    """Retrieve all categories from db."""
+    return catalog_service.get_categories(session)
+
+
+@router.get("/api/orders", response_model=list[OrderRead])
+def get_orders(session: Session = Depends(get_session)):
+    """Retrieve all orders from db."""
+    return orders_service.get_orders(session)
+
+
+@router.get("/api/orders/{order_id}", response_model=OrderRead)
+def get_order(order_id: int, session: Session = Depends(get_session)):
+    """Retrieve a specific order by its ID."""
+    return orders_service.get_order(session=session, order_id=order_id)
+
+
+@router.post("/api/orders/{order_id}/cancel", response_model=OrderRead)
+def cancel_order(order_id: int, session: Session = Depends(get_session)):
+    """Cancel a specific order by its ID."""
+    return orders_service.cancel_order(session=session, order_id=order_id)
+
+
+@router.get("/api/stock-movements", response_model=list[StockMovementRead])
+def get_stock_movements(
+    session: Session = Depends(get_session),
+    product_id: int | None = None,
+    movement_type: MovementType | None = None,
+):
+    """Retrieve all stock movements from db."""
+    return orders_service.get_stock_movements(
+        session=session,
+        product_id=product_id,
+        movement_type=movement_type,
+    )

@@ -73,7 +73,15 @@ pipeline {
         reportFiles: 'test_API_validation.html',
         reportName: 'Basic Acceptance API Report'
       ])
-      archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test-results/**', allowEmptyArchive: true
+        publishHTML(target: [
+            allowMissing: true,
+            alwaysLinkToLastBuild: true,
+            keepAll: true,
+            reportDir: '.',
+            reportFiles: 'test_API_orders_and_concurrency.html',
+            reportName: 'Basic Acceptance API Orders and Concurrency Report'
+        ])
+      archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test_API_orders_and_concurrency.html,test-results/**', allowEmptyArchive: true
       sh returnStatus: true, label: 'Reset database after tests', script: 'curl --fail --silent --show-error -X DELETE "$WAREHOUSE_BASE_URL/api/reset"'
     }
   }

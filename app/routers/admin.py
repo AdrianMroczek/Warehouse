@@ -1,0 +1,19 @@
+from fastapi import APIRouter, Depends
+from sqlmodel import Session
+
+from app.database import get_session
+from app.services import admin as admin_service
+
+router = APIRouter(tags=["Admin"])
+
+
+@router.post("/api/seed")
+def seed_database(session: Session = Depends(get_session)):
+    """Adds exemplary data to the database."""
+    return admin_service.seed_database(session)
+
+
+@router.delete("/api/reset")
+def reset_database(session: Session = Depends(get_session)):
+    """Deletes all data from the database."""
+    return admin_service.reset_database(session)
