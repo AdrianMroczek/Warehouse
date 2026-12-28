@@ -60,3 +60,25 @@ class WarehouseApiClient:
 
     def close(self):
         self.session.close()
+
+    def get_orders(self):
+        response = self.session.get(self._url("/api/orders"), timeout=self.timeout)
+        return response
+
+    def get_order(self, order_id: int):
+        response = self.session.get(
+            self._url(f"/api/orders/{order_id}"), timeout=self.timeout
+        )
+        return response
+
+    def cancel_order(self, order_id: int):
+        response = self.session.post(
+            self._url(f"/api/orders/{order_id}/cancel"), timeout=self.timeout
+        )
+        return response
+
+    def get_stock_movements(self, **params):
+        response = self.session.get(
+            self._url("/api/stock-movements"), params=params, timeout=self.timeout
+        )
+        return response

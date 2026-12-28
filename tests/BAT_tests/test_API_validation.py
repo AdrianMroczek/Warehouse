@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 import pytest
 
 
@@ -135,7 +133,7 @@ def test_rejects_empty_category_name(api_client, category_name):
 
 
 def test_rejects_duplicate_category(api_client):
-    category_name = f"Duplicate category {uuid4()}"
+    category_name = "Duplicate category"
 
     first_response = api_client.add_category(
         name=category_name,
@@ -153,9 +151,9 @@ def test_rejects_duplicate_category(api_client):
 
 
 def test_updates_existing_product_category_without_orphan(api_client):
-    product_name = f"Category update product {uuid4()}"
-    original_category = f"Original category {uuid4()}"
-    new_category = f"New category {uuid4()}"
+    product_name = "Category update product"
+    original_category = "Original category"
+    new_category = "New category"
 
     create_response = api_client.add_product(
         name=product_name,
