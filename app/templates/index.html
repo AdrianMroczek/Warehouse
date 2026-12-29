@@ -12,6 +12,8 @@
             <span class="badge bg-primary">Widok Klienta</span>
         </div>
 
+        <div id="statusMessage" class="alert d-none" role="alert" aria-live="polite"></div>
+
         <div class="card shadow">
             <div class="card-body">
                 <table class="table table-hover">
@@ -22,6 +24,7 @@
                             <th>Cena</th>
                             <th>Dostępność</th>
                             <th>Akcja</th>
+                            <th>SKU</th>
                         </tr>
                         <tr>
                             <th>
@@ -29,7 +32,7 @@
                             </th>
                             <th>
                                 <select id="categoryFilter" class="form-select form-select-sm">
-                                    <option value ="">Wszystkie kategorie</option>
+                                    <option value="">Wszystkie kategorie</option>
                                 </select>
                             </th>
                             <th>
@@ -37,7 +40,7 @@
                             </th>
                             <th>
                                 <select id="availabilityFilter" class="form-select form-select-sm">
-                                    <option value ="">Dowolna dostępność</option>
+                                    <option value="">Dowolna dostępność</option>
                                     <option value="in_stock">W magazynie</option>
                                     <option value="out_of_stock">Brak w magazynie</option>
                                 </select>
@@ -45,33 +48,38 @@
                             <th>
                                 <button id="applyFilters" class="btn btn-sm btn-primary">Filtruj</button>
                             </th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for product in products %}
                         <tr>
                             <td>{{ product.name }}</td>
-                            <td>{{ product.category.name }}</td>
-                            <td>{{ product.price }} zł</td>
+                            <td>{{ product.category.name if product.category else 'Brak' }}</td>
+                            <td>{{ "%.2f"|format(product.price) }} zł</td>
                             <td>
                                 <span id="qty-{{ product.id }}" class="badge {% if product.quantity > 0 %}bg-success{% else %}bg-danger{% endif %}">
-                                    {{ product.quantity }} szt.
+                                    {% if product.quantity > 0 %}{{ product.quantity }} szt.{% else %}Brak w magazynie{% endif %}
                                 </span>
                             </td>
                             <td>
                                 <div class="input-group input-group-sm" style="max-width: 130px;">
-                                    <button onclick="orderProduct({{ product.id }})"
+                                    <button type="button"
                                         id="btn-{{ product.id }}"
-                                        class="btn btn-sm btn-outline-primary"
+                                        data-product-id="{{ product.id }}"
+                                        class="btn btn-sm btn-outline-primary order-btn"
                                         {% if product.quantity <= 0 %}disabled{% endif %}>
                                     Zamów
                                     </button>
                                     <input type="number"
-                                           oninput="if(this.value > {{ product.quantity }}) this.value = {{ product.quantity }};"
-                                           id="order-qty-{{ product.id }}" min="1" max="{{ product.quantity }}" value="1"
-                                           class="form-control form-control-sm">
+                                           id="order-qty-{{ product.id }}"
+                                           data-max-qty="{{ product.quantity }}"
+                                           min="1" max="{{ product.quantity }}" value="1"
+                                           class="form-control form-control-sm order-qty-input"
+                                           {% if product.quantity <= 0 %}disabled{% endif %}>
                                 </div>
                             </td>
+                            <td>{{ product.sku }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -79,7 +87,7 @@
             </div>
         </div>
     </div>
-<script src={{ url_for('static', path='js/ordering.js') }}></script>
-<script src={{ url_for('static', path='js/filtering.js') }}></script>
+<script src="{{ url_for('static', path='js/ordering.js') }}"></script>
+<script src="{{ url_for('static', path='js/filtering.js') }}"></script>
 </body>
 </html>
