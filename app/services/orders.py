@@ -28,12 +28,12 @@ def order_product(session: Session, product_id: int, order_quantity: int):
     if result.rowcount == 0:
         raise HTTPException(status_code=400, detail="Insufficient stock available")
     session.refresh(product)
-    unit_price = product.price
+    unit_price_grosze = product.price_grosze
     remaining = product.quantity
 
     order = Order(
         status=OrderStatus.CREATED,
-        total_amount=unit_price * order_quantity,
+        total_amount_grosze=unit_price_grosze * order_quantity,
     )
     session.add(order)
     session.flush()
@@ -42,7 +42,7 @@ def order_product(session: Session, product_id: int, order_quantity: int):
         order_id=order.id,
         product_id=product.id,
         quantity=order_quantity,
-        unit_price=unit_price,
+        unit_price_grosze=unit_price_grosze,
     )
     movement = StockMovement(
         product_id=product.id,

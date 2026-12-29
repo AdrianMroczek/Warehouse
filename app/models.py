@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 from enum import StrEnum
 
 from sqlmodel import Field, Relationship, SQLModel
+
+from app.helper_tools.money import from_grosze_to_zloty
 
 
 class OrderStatus(StrEnum):
@@ -28,20 +31,28 @@ class Category(SQLModel, table=True):
 class Product(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(index=True, unique=True)
-    price: float
+    price_grosze: int
     quantity: int
 
     category_id: int = Field(foreign_key="category.id")
 
     category: Category | None = Relationship(back_populates="products")
 
+    @property
+    def price(self) -> Decimal:
+        return from_grosze_to_zloty(self.price_grosze)
+
 
 class Order(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     status: OrderStatus = Field(default=OrderStatus.CREATED)
-    total_amount: float = Field(default=0.0)
+    total_amount_grosze: int = Field(default=0)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     items: list["OrderItem"] = Relationship(back_populates="order")
+
+    @property
+    def total_amount(self) -> Decimal:
+        return from_grosze_to_zloty(self.total_amount_grosze)
 
 
 class OrderItem(SQLModel, table=True):
@@ -49,8 +60,12 @@ class OrderItem(SQLModel, table=True):
     order_id: int = Field(foreign_key="order.id")
     product_id: int = Field(foreign_key="product.id")
     quantity: int
-    unit_price: float
+    unit_price_grosze: int
     order: Order | None = Relationship(back_populates="items")
+
+    @property
+    def unit_price(self) -> Decimal:
+        return from_grosze_to_zloty(self.unit_price_grosze)
 
 
 class StockMovement(SQLModel, table=True):

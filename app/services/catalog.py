@@ -1,8 +1,11 @@
+from decimal import Decimal
+
 from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app.helper_tools.money import from_zloty_to_grosze
 from app.models import Category, MovementType, Product, StockMovement
 from app.schemas import CategoryCreate, ProductCreate
 
@@ -33,7 +36,7 @@ def add_product(session: Session, product_in: ProductCreate):
             )
             .values(
                 quantity=Product.quantity + product_in.quantity,
-                price=product_in.price,
+                price_grosze=from_zloty_to_grosze(product_in.price),
                 category_id=category.id,
             )
         )
@@ -64,7 +67,7 @@ def add_product(session: Session, product_in: ProductCreate):
     else:
         db_product = Product(
             name=product_in.name,
-            price=product_in.price,
+            price_grosze=from_zloty_to_grosze(product_in.price),
             quantity=product_in.quantity,
             category_id=category.id,
         )
@@ -128,7 +131,7 @@ def get_products(
     session: Session,
     category_id: int | None = None,
     name: str | None = None,
-    max_price: float | None = None,
+    max_price: Decimal | None = None,
     status: str | None = None,
 ):
     statement = select(Product)
@@ -140,7 +143,9 @@ def get_products(
         statement = statement.where(Product.name.contains(name))
 
     if max_price is not None:
-        statement = statement.where(Product.price <= max_price)
+        statement = statement.where(
+            Product.price_grosze <= from_zloty_to_grosze(max_price)
+        )
 
     if status == "in_stock":
         statement = statement.where(Product.quantity > 0)

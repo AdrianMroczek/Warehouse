@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
@@ -17,7 +19,7 @@ from app.services import orders as orders_service
 router = APIRouter(tags=["Employee"])
 
 
-@router.post("/api/employee/products")
+@router.post("/api/employee/products", response_model=ProductRead)
 def add_product(product_in: ProductCreate, session: Session = Depends(get_session)):
     """Add new product to the catalog."""
     return catalog_service.add_product(session=session, product_in=product_in)
@@ -34,7 +36,7 @@ def get_products(
     session: Session = Depends(get_session),
     category_id: int | None = None,
     name: str | None = None,
-    max_price: float | None = None,
+    max_price: Decimal | None = None,
     status: str | None = None,
 ):
     return catalog_service.get_products(

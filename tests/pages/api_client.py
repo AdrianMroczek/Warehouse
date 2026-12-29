@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import requests
 
 from app.config import settings
@@ -30,10 +32,16 @@ class WarehouseApiClient:
         response = self.session.get(self._url("/api/categories"), timeout=self.timeout)
         return response
 
-    def add_product(self, name: str, price: float, quantity: int, category_name: str):
+    def add_product(
+        self,
+        name: str,
+        price: Decimal | str | float | int,
+        quantity: int,
+        category_name: str,
+    ):
         json = {
             "name": name,
-            "price": price,
+            "price": str(price) if isinstance(price, Decimal) else price,
             "quantity": quantity,
             "category_name": category_name,
         }

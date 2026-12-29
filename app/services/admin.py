@@ -22,21 +22,24 @@ def seed_database(session: Session):
 
     p1 = Product(
         name="Lenovo Legion 27Q-10",
-        price=799.99,
+        price_grosze=79999,
         quantity=20,
         category_id=cat_monitors.id,
     )
     p2 = Product(
         name="Samsung Odyssey G5",
-        price=1799.99,
+        price_grosze=179999,
         quantity=15,
         category_id=cat_monitors.id,
     )
     p3 = Product(
-        name="Logitech Lift", price=249.99, quantity=150, category_id=cat_myszy.id
+        name="Logitech Lift", price_grosze=24999, quantity=150, category_id=cat_myszy.id
     )
     p4 = Product(
-        name="ASUS ROG Strix G16", price=4999.99, quantity=7, category_id=cat_laptopy.id
+        name="ASUS ROG Strix G16",
+        price_grosze=499999,
+        quantity=7,
+        category_id=cat_laptopy.id,
     )
     session.add_all([p1, p2, p3, p4])
     session.commit()
