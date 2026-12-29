@@ -14,9 +14,17 @@ class ProductCreate(BaseModel):
     category_name: str
     sku: str | None = None
 
-    @field_validator("name", "category_name", "sku")
+    @field_validator("name", "category_name")
     @classmethod
     def validate_non_empty_name(cls, value: str) -> str:
+        normalized_value = value.strip()
+        if not normalized_value:
+            raise ValueError("Name cannot be empty")
+        return normalized_value
+
+    @field_validator("sku")
+    @classmethod
+    def validate_sku(cls, value: str) -> str:
         if value is None:
             return None
         else:
