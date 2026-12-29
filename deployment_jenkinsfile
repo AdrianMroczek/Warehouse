@@ -155,9 +155,6 @@ pipeline {
     always {
       script {
         sh returnStatus: true, label: 'Capture Docker logs', script: 'docker logs "$CONTAINER_NAME" > "docker-$BUILD_NUMBER.log" 2>&1'
-        if (params.ENV_FILE == '.env.test') {
-          sh returnStatus: true, label: 'Remove test container', script: 'docker rm -f "$CONTAINER_NAME"'
-        }
       }
       publishHTML(target: [
         allowMissing: true,

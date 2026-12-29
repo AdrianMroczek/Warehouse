@@ -327,12 +327,13 @@ access to the Docker daemon:
   the container for the selected `ENV_FILE` and waits for `/api/products`.
   With `.env` that is all it does: deployment only. With `.env.test` it
   additionally runs the sanity tests, triggers the acceptance job,
-  propagates its result and removes the test container afterwards.
+  propagates its result. The environment is left running afterwards
+  for manual testing; no job removes it.
 - `Warehouse_BAT_Tests` (`tests_jenkinsfile`) runs only against the test
   environment. It resolves the application container address, logs in as the
   test admin, resets the test database, loads `scripts/dostawa.csv`, runs
-  the UI and API acceptance suites, publishes pytest-html reports and resets
-  the test database again afterwards.
+  the UI and API acceptance suites and publishes pytest-html reports. The
+  environment and its data are left in place afterwards for manual testing.
 
 Jenkins reads environment files from **Secret file** credentials, selected by
 `ENV_FILE`: `warehouse-production-env` for `.env` and `warehouse-test-env`
