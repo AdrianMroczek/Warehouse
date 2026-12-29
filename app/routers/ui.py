@@ -13,7 +13,7 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/", response_class=HTMLResponse)
 def read_root(request: Request, session: Session = Depends(get_session)):
     """Render the main page with product listings."""
-    products = session.exec(select(Product)).all()
+    products = session.exec(select(Product).where(Product.is_active)).all()
     return templates.TemplateResponse(
         "index.html", {"request": request, "products": products}
     )

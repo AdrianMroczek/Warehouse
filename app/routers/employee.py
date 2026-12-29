@@ -11,6 +11,8 @@ from app.schemas import (
     OrderRead,
     ProductCreate,
     ProductRead,
+    ProductUpdate,
+    StockAdjustmentCreate,
     StockMovementRead,
 )
 from app.services import catalog as catalog_service
@@ -37,6 +39,7 @@ def get_products(
     category_id: int | None = None,
     name: str | None = None,
     max_price: Decimal | None = None,
+    include_inactive: bool = False,
     status: str | None = None,
 ):
     return catalog_service.get_products(
@@ -44,6 +47,7 @@ def get_products(
         category_id=category_id,
         name=name,
         max_price=max_price,
+        include_inactive=include_inactive,
         status=status,
     )
 
@@ -83,4 +87,32 @@ def get_stock_movements(
         session=session,
         product_id=product_id,
         movement_type=movement_type,
+    )
+
+
+@router.patch("/api/employee/products/{product_id}", response_model=ProductRead)
+def update_product(
+    product_id: int,
+    product_in: ProductUpdate,
+    session: Session = Depends(get_session),
+):
+    """Update a specific product by its ID."""
+    return catalog_service.update_product(
+        session=session, product_id=product_id, product_in=product_in
+    )
+
+
+@router.post(
+    "/api/employee/products/{product_id}/adjust-stock", response_model=ProductRead
+)
+def adjust_stock(
+    product_id: int,
+    adjustment: StockAdjustmentCreate,
+    session: Session = Depends(get_session),
+):
+    """Adjust the stock of a specific product by its ID."""
+    return catalog_service.adjust_stock(
+        session=session,
+        product_id=product_id,
+        adjustment=adjustment,
     )

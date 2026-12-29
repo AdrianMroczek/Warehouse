@@ -12,13 +12,17 @@ class ProductCreate(BaseModel):
     price: Decimal = Field(ge=0, decimal_places=2)
     quantity: int
     category_name: str
+    sku: str | None = None
 
-    @field_validator("name", "category_name")
+    @field_validator("name", "category_name", "sku")
     @classmethod
     def validate_non_empty_name(cls, value: str) -> str:
-        normalized_value = value.strip()
-        if not normalized_value:
-            raise ValueError("Name and category name must be non-empty")
+        if value is None:
+            return None
+        else:
+            normalized_value = value.strip()
+            if not normalized_value:
+                return None
         return normalized_value
 
 
@@ -34,6 +38,47 @@ class CategoryCreate(BaseModel):
         return normalized_value
 
 
+class ProductUpdate(BaseModel):
+    name: str | None = None
+    sku: str | None = None
+    price: Decimal | None = Field(default=None, ge=0, decimal_places=2)
+    category_name: str | None = None
+    is_active: bool | None = None
+
+    @field_validator("name", "category_name", "sku")
+    @classmethod
+    def validate_non_empty_name(cls, value: str) -> str:
+        if value is None:
+            return None
+        else:
+            normalized_value = value.strip()
+            if not normalized_value:
+                raise ValueError("Name cannot be empty")
+        return normalized_value
+
+
+class StockAdjustmentCreate(BaseModel):
+    quantity_delta: int
+    reason: str | None = None
+
+    @field_validator("quantity_delta")
+    @classmethod
+    def validate_quantity_delta(cls, value: int) -> int:
+        if value == 0:
+            raise ValueError("Quantity delta cannot be zero")
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        if value is None:
+            return None
+        normalized_value = value.strip()
+        if not normalized_value:
+            raise ValueError("Reason cannot be empty")
+        return normalized_value
+
+
 class CategoryRead(SQLModel, table=False):
     id: int
     name: str
@@ -46,6 +91,8 @@ class ProductRead(SQLModel):
     quantity: int
     category_id: int
     category: CategoryRead | None = None
+    sku: str
+    is_active: bool
 
 
 class OrderItemRead(SQLModel):
@@ -72,3 +119,4 @@ class StockMovementRead(SQLModel):
     quantity_delta: int
     quantity_after: int
     created_at: datetime
+    reason: str | None = None

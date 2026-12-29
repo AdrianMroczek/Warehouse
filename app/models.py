@@ -33,6 +33,8 @@ class Product(SQLModel, table=True):
     name: str = Field(index=True, unique=True)
     price_grosze: int
     quantity: int
+    sku: str = Field(index=True, unique=True)
+    is_active: bool = Field(default=True)
 
     category_id: int = Field(foreign_key="category.id")
 
@@ -76,3 +78,4 @@ class StockMovement(SQLModel, table=True):
     quantity_delta: int
     quantity_after: int
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    reason: str | None = Field(default=None)

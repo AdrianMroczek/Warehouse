@@ -2,7 +2,7 @@
 
 # This script automates the process of managing inventory item quantities.
 # It reads item details from a CSV file and update inventory.
-# CSV structure: name,price,quantity,category_name with first line as header.
+# CSV structure: name,price,quantity,category_name,sku with first line as header (sku is optional).
 # Non existent items will be created, existing items will have their quantities and prices updated.
 # To lower the quantity, use a negative number.
 # Usage: ./restock.sh [csv_file] [api_url]
@@ -43,36 +43,36 @@ PAYLOAD=$(mktemp "${TMPDIR:-/tmp}/restock_payload.XXXXXX") || {
 }
 trap 'rm -f -- "$PAYLOAD"' EXIT HUP INT TERM
 
-while IFS=',' read -r NAME PRICE QUANTITY CATEGORY || [ -n "$NAME" ]; do
+while IFS=',' read -r NAME PRICE QUANTITY CATEGORY SKU || [ -n "$NAME" ]; do
   NAME=$(printf '%s' "$NAME" | tr -d '\r')
   NAME=${NAME#$'\xef\xbb\xbf'}
   PRICE=$(printf '%s' "$PRICE" | tr -d '\r')
   QUANTITY=$(printf '%s' "$QUANTITY" | tr -d '\r')
   CATEGORY=$(printf '%s' "$CATEGORY" | tr -d '\r')
+  SKU=$(printf '%s' "$SKU" | tr -d '\r')
 
   if [ "$NAME" = "Name" ] || [ -z "$NAME" ]; then
     continue
   fi
 
-  echo "Restocking item: $NAME, Price: $PRICE, Quantity: $QUANTITY, Category: $CATEGORY"
+  echo "Restocking item: $NAME, Price: $PRICE, Quantity: $QUANTITY, Category: $CATEGORY, SKU: ${SKU:-<auto>}"
 
-  if ! "$PYTHON_BIN" - "$NAME" "$PRICE" "$QUANTITY" "$CATEGORY" "$PAYLOAD" <<'PY'
+  if ! "$PYTHON_BIN" - "$NAME" "$PRICE" "$QUANTITY" "$CATEGORY" "$SKU" "$PAYLOAD" <<'PY'
 import json
 import sys
 from decimal import Decimal
 
-name, price, quantity, category, payload = sys.argv[1:]
+name, price, quantity, category, sku, payload = sys.argv[1:]
+data = {
+    "name": name,
+    "price": str(Decimal(price)),
+    "quantity": int(quantity),
+    "category_name": category,
+}
+if sku.strip():
+    data["sku"] = sku.strip()
 with open(payload, "w", encoding="utf-8") as output:
-    json.dump(
-        {
-            "name": name,
-            "price": str(Decimal(price)),
-            "quantity": int(quantity),
-            "category_name": category,
-        },
-        output,
-        ensure_ascii=False,
-    )
+    json.dump(data, output, ensure_ascii=False)
 PY
   then
     echo "Failed to generate JSON payload." >&2

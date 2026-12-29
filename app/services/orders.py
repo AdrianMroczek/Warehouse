@@ -17,6 +17,8 @@ def order_product(session: Session, product_id: int, order_quantity: int):
     product = session.get(Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    if not product.is_active:
+        raise HTTPException(status_code=409, detail="Product is inactive")
     if product.quantity <= 0:
         raise HTTPException(status_code=400, detail="Out of stock")
     stmt = (
