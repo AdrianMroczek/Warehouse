@@ -21,6 +21,12 @@ class MovementType(StrEnum):
     ORDER_CANCEL = "order_cancel"
 
 
+class UserRole(StrEnum):
+    ADMIN = "admin"
+    EMPLOYEE = "employee"
+    CUSTOMER = "customer"
+
+
 class Category(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(index=True, unique=True)
@@ -51,6 +57,7 @@ class Order(SQLModel, table=True):
     total_amount_grosze: int = Field(default=0)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     items: list["OrderItem"] = Relationship(back_populates="order")
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
 
     @property
     def total_amount(self) -> Decimal:
@@ -79,3 +86,12 @@ class StockMovement(SQLModel, table=True):
     quantity_after: int
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     reason: str | None = Field(default=None)
+
+
+class User(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(index=True, unique=True)
+    password_hash: str
+    role: UserRole = Field(default=UserRole.CUSTOMER)
+    is_active: bool = Field(default=True)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

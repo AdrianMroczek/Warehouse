@@ -79,7 +79,13 @@ PY
     exit 1
   fi
 
+  CURL_AUTH_ARGS=()
+  if [ -n "${WAREHOUSE_API_TOKEN:-}" ]; then
+    CURL_AUTH_ARGS=(-H "Authorization: Bearer $WAREHOUSE_API_TOKEN")
+  fi
+
   if ! curl --fail --silent --show-error -X 'POST' "$URL" \
+    "${CURL_AUTH_ARGS[@]}" \
     -H 'Content-Type: application/json; charset=utf-8' \
     --data-binary "@$PAYLOAD"; then
     echo "Restock request failed for: $NAME" >&2

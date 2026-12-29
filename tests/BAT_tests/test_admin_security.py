@@ -1,4 +1,6 @@
-def test_admin_security(api_client):
+def test_admin_security(api_client, guest_api_client):
+    assert guest_api_client.seed().status_code == 401
+    assert guest_api_client.reset().status_code == 401
 
     seed_response = api_client.seed()
     assert seed_response.ok

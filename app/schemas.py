@@ -4,7 +4,7 @@ from decimal import Decimal
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import SQLModel
 
-from app.models import MovementType, OrderStatus
+from app.models import MovementType, OrderStatus, UserRole
 
 
 class ProductCreate(BaseModel):
@@ -87,6 +87,24 @@ class StockAdjustmentCreate(BaseModel):
         return normalized_value
 
 
+class UserRegister(BaseModel):
+    email: str
+    password: str = Field(min_length=8)
+
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+
+class UserRead(SQLModel, table=False):
+    id: int
+    email: str
+    role: UserRole
+    is_active: bool
+    created_at: datetime
+
+
 class CategoryRead(SQLModel, table=False):
     id: int
     name: str
@@ -117,6 +135,7 @@ class OrderRead(SQLModel):
     total_amount: Decimal
     created_at: datetime
     items: list[OrderItemRead] = []
+    user_id: int | None = None
 
 
 class StockMovementRead(SQLModel):
@@ -128,3 +147,8 @@ class StockMovementRead(SQLModel):
     quantity_after: int
     created_at: datetime
     reason: str | None = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

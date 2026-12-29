@@ -12,7 +12,12 @@ from app.models import (
 )
 
 
-def order_product(session: Session, product_id: int, order_quantity: int):
+def order_product(
+    session: Session,
+    product_id: int,
+    order_quantity: int,
+    user_id: int | None = None,
+):
     """Order a product by its ID."""
     product = session.get(Product, product_id)
     if not product:
@@ -36,6 +41,7 @@ def order_product(session: Session, product_id: int, order_quantity: int):
     order = Order(
         status=OrderStatus.CREATED,
         total_amount_grosze=unit_price_grosze * order_quantity,
+        user_id=user_id,
     )
     session.add(order)
     session.flush()
@@ -77,6 +83,19 @@ def get_order(session: Session, order_id: int):
     """Retrieve a specific order by its ID."""
     order = session.get(Order, order_id)
     if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+
+def get_my_orders(session: Session, user_id: int):
+    """Retrieve all orders belonging to a specific user."""
+    return session.exec(select(Order).where(Order.user_id == user_id)).all()
+
+
+def get_my_order(session: Session, order_id: int, user_id: int):
+    """Retrieve a specific order belonging to a user."""
+    order = session.get(Order, order_id)
+    if not order or order.user_id != user_id:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
 

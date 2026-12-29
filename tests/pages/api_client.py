@@ -14,6 +14,39 @@ class WarehouseApiClient:
     def _url(self, path: str) -> str:
         return f"{self.base_url}{path}"
 
+    def register(self, email: str, password: str):
+        return self.session.post(
+            self._url("/api/auth/register"),
+            json={"email": email, "password": password},
+            timeout=self.timeout,
+        )
+
+    def login(self, email: str, password: str):
+        response = self.session.post(
+            self._url("/api/auth/login"),
+            json={"email": email, "password": password},
+            timeout=self.timeout,
+        )
+        if response.ok:
+            token = response.json().get("access_token")
+            if token:
+                self.session.headers["Authorization"] = f"Bearer {token}"
+        return response
+
+    def logout(self):
+        self.session.headers.pop("Authorization", None)
+
+    def me(self):
+        return self.session.get(self._url("/api/auth/me"), timeout=self.timeout)
+
+    def get_my_orders(self):
+        return self.session.get(self._url("/api/my/orders"), timeout=self.timeout)
+
+    def get_my_order(self, order_id: int):
+        return self.session.get(
+            self._url(f"/api/my/orders/{order_id}"), timeout=self.timeout
+        )
+
     def seed(self):
         response = self.session.post(self._url("/api/seed"), timeout=self.timeout)
         return response
