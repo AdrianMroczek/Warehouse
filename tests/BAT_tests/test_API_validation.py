@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 
 
@@ -73,7 +75,7 @@ def test_accepts_zero_price(api_client):
     )
 
     assert response.status_code == 200
-    assert response.json()["price"] == 0
+    assert Decimal(response.json()["price"]) == Decimal("0.00")
 
 
 def test_filter_by_0_price(api_client):
@@ -89,7 +91,11 @@ def test_filter_by_0_price(api_client):
     free_product_id = free_product_response.json()["id"]
 
     all_products = api_client.get_products().json()
-    expected_ids = {product["id"] for product in all_products if product["price"] <= 0}
+    expected_ids = {
+        product["id"]
+        for product in all_products
+        if Decimal(product["price"]) <= Decimal("0")
+    }
 
     response = api_client.get_products(max_price=0)
     assert response.status_code == 200
@@ -181,7 +187,7 @@ def test_updates_existing_product_category_without_orphan(api_client):
         category for category in categories if category["name"] == new_category
     )
 
-    assert updated_product["price"] == 12.5
+    assert updated_product["price"] == "12.50"
     assert updated_product["quantity"] == 5
     assert updated_product["category_id"] == created_category["id"]
     assert updated_product["category"]["id"] == created_category["id"]

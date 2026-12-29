@@ -26,7 +26,7 @@ def test_check_seeded_products(api_client):
         {
             "id": 1,
             "name": "Lenovo Legion 27Q-10",
-            "price": 799.99,
+            "price": "799.99",
             "quantity": 20,
             "category_id": 1,
             "category": {"id": 1, "name": "Monitory"},
@@ -34,7 +34,7 @@ def test_check_seeded_products(api_client):
         {
             "id": 2,
             "name": "Samsung Odyssey G5",
-            "price": 1799.99,
+            "price": "1799.99",
             "quantity": 15,
             "category_id": 1,
             "category": {"id": 1, "name": "Monitory"},
@@ -42,7 +42,7 @@ def test_check_seeded_products(api_client):
         {
             "id": 3,
             "name": "Logitech Lift",
-            "price": 249.99,
+            "price": "249.99",
             "quantity": 150,
             "category_id": 3,
             "category": {"id": 3, "name": "Myszy"},
@@ -50,7 +50,7 @@ def test_check_seeded_products(api_client):
         {
             "id": 4,
             "name": "ASUS ROG Strix G16",
-            "price": 4999.99,
+            "price": "4999.99",
             "quantity": 7,
             "category_id": 2,
             "category": {"id": 2, "name": "Laptopy"},

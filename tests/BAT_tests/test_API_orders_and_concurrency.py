@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.models import Category, Order, OrderItem, Product, StockMovement
 from app.main_warehouse import order_product
+from app.models import Category, Order, OrderItem, Product, StockMovement
 from tests.pages.api_client import WarehouseApiClient
 
 
@@ -42,9 +42,9 @@ def test_price_changed_after_order(api_client):
     assert get_order_response.status_code == 200
     order = get_order_response.json()
     assert order["status"] == "created"
-    assert order["total_amount"] == 200
+    assert order["total_amount"] == "200.00"
     assert len(order["items"]) == 1
-    assert order["items"][0]["unit_price"] == 100
+    assert order["items"][0]["unit_price"] == "100.00"
     assert order["items"][0]["quantity"] == 2
 
     movements_response = api_client.get_stock_movements(product_id=product_id)
@@ -163,7 +163,7 @@ def test_order_rolls_back_on_commit_error(tmp_path, monkeypatch):
 
         product = Product(
             name="Rollback Product",
-            price=100.0,
+            price_grosze=10000,
             quantity=5,
             category_id=category.id,
         )
@@ -190,3 +190,23 @@ def test_order_rolls_back_on_commit_error(tmp_path, monkeypatch):
         assert verify_session.exec(select(StockMovement)).all() == []
 
     test_engine.dispose()
+
+
+def test_order_price_precision_with_grosze(api_client):
+    add_response = api_client.add_product(
+        name="Precision test product",
+        price="0.10",
+        quantity=5,
+        category_name="Orders Test",
+    )
+    assert add_response.status_code == 200
+    assert add_response.json()["price"] == "0.10"
+    product_id = add_response.json()["id"]
+
+    order_response = api_client.create_order(product_id=product_id, order_quantity=3)
+    assert order_response.status_code == 200
+    order_id = order_response.json()["order_id"]
+
+    order = api_client.get_order(order_id).json()
+    assert order["items"][0]["unit_price"] == "0.10"
+    assert order["total_amount"] == "0.30"

@@ -59,13 +59,14 @@ while IFS=',' read -r NAME PRICE QUANTITY CATEGORY || [ -n "$NAME" ]; do
   if ! "$PYTHON_BIN" - "$NAME" "$PRICE" "$QUANTITY" "$CATEGORY" "$PAYLOAD" <<'PY'
 import json
 import sys
+from decimal import Decimal
 
 name, price, quantity, category, payload = sys.argv[1:]
 with open(payload, "w", encoding="utf-8") as output:
     json.dump(
         {
             "name": name,
-            "price": float(price),
+            "price": str(Decimal(price)),
             "quantity": int(quantity),
             "category_name": category,
         },
