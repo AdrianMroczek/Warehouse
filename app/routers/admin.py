@@ -2,9 +2,14 @@ from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
 from app.database import get_session
+from app.helper_tools.security import require_roles
+from app.models import UserRole
 from app.services import admin as admin_service
 
-router = APIRouter(tags=["Admin"])
+router = APIRouter(
+    tags=["Admin"],
+    dependencies=[Depends(require_roles(UserRole.ADMIN))],
+)
 
 
 @router.post("/api/seed")

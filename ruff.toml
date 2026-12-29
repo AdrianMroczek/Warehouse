@@ -11,6 +11,7 @@ ignore = ["E501"]
 "__init__.py" = ["F401"]
 "app/main_warehouse.py" = ["B008"]
 "app/routers/*.py" = ["B008"]
+"app/helper_tools/security.py" = ["B008"]
 
 [format]
 quote-style = "double"
