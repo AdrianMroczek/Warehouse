@@ -63,14 +63,14 @@ development, test automation and DevOps in one repository.
 | Auth | bcrypt 5.1, PyJWT 2.15 (HS256) |
 | Frontend | Jinja2 templates, Bootstrap 5, vanilla JavaScript (Fetch API) |
 | Packaging | Docker (multi-stage, non-root user) |
-| CI | Jenkins (deployment + acceptance tests), GitHub Actions (Ruff lint/format) |
+| CI | Jenkins (deployment + acceptance tests), GitHub Actions (Ruff lint/format, sanity tests) |
 | Tests | pytest, Playwright (Page Object Model), requests-based API client, pytest-html reports |
 
 ## Project structure
 
 ```
 Warehouse/
-├── .env.test                  # Tracked example/test configuration (no secrets)
+├── .env.test                  # Tracked test configuration with dummy credentials
 ├── .github/workflows/
 │   └── pr_checks.yml          # Ruff lint and format checks on pull requests
 ├── app/
@@ -137,9 +137,10 @@ Notes:
   change the stored password.
 - Enable reset only where deleting catalog, order and movement data is
   acceptable. Reset does not delete user accounts.
-- `.env.test` is a tracked example/test configuration without secrets. It
-  does not contain admin credentials or a secret key, so add those variables
-  to the environment before using it with authenticated endpoints.
+- `.env.test` is the tracked test-environment configuration. It contains
+  dummy test credentials, uses its own database file (`stocks_test.db`) and
+  enables reset. Both environments use port 8000, so only one of them runs
+  at a time on the same host.
 
 ## Running locally
 
@@ -311,8 +312,11 @@ UI tests need Playwright's browser: `python -m playwright install chromium`.
 
 ### GitHub Actions
 
-`.github/workflows/pr_checks.yml` runs Ruff lint and format checks on pull
-requests and on manual dispatch, uploading the reports as artifacts.
+`.github/workflows/pr_checks.yml` runs on pull requests and on manual
+dispatch. It runs Ruff lint and format checks, and a sanity job that loads
+`.env.test`, starts the application on the runner, installs Playwright
+Chromium and runs the seeding and UI sanity tests against it, uploading the
+reports as artifacts.
 
 ### Jenkins
 
@@ -320,21 +324,24 @@ Two connected jobs, intended for Jenkins running in a Linux container with
 access to the Docker daemon:
 
 - `Warehouse_Deployment` (`deployment_jenkinsfile`) builds the image, starts
-  the container for the selected `ENV_FILE`, waits for `/api/products`,
-  optionally runs sanity tests, then triggers the acceptance job and
-  propagates its result.
-- `Warehouse_BAT_Tests` (`tests_jenkinsfile`) resolves the application
-  container address, logs in as admin, resets the database, loads
-  `scripts/dostawa.csv`, runs the UI and API acceptance suites, publishes
-  pytest-html reports and resets the database again afterwards.
+  the container for the selected `ENV_FILE` and waits for `/api/products`.
+  With `.env` that is all it does: deployment only. With `.env.test` it
+  additionally runs the sanity tests, triggers the acceptance job,
+  propagates its result and removes the test container afterwards.
+- `Warehouse_BAT_Tests` (`tests_jenkinsfile`) runs only against the test
+  environment. It resolves the application container address, logs in as the
+  test admin, resets the test database, loads `scripts/dostawa.csv`, runs
+  the UI and API acceptance suites, publishes pytest-html reports and resets
+  the test database again afterwards.
 
-Because `.env` is not stored in Git, add it to Jenkins as a **Secret file**
-credential with the ID `warehouse-production-env`. It must contain the admin
-credentials and secret key the pipelines log in with.
+Jenkins reads environment files from **Secret file** credentials, selected by
+`ENV_FILE`: `warehouse-production-env` for `.env` and `warehouse-test-env`
+for `.env.test`. Upload a copy of each file under its credential ID and keep
+the test credential in sync with the tracked `.env.test`.
 
-> **Warning:** the acceptance job resets and restocks the database of the
-> selected environment. Selecting `.env` therefore wipes the data configured
-> there; only do this where the database is disposable.
+> **Warning:** both environments publish host port 8000, so starting one
+> removes the other's container. The acceptance tests reset and restock the
+> test database; they never run against `.env`.
 
 ## Current limitations
 

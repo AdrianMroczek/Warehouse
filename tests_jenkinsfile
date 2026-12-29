@@ -4,17 +4,20 @@ pipeline {
     string(
       name: 'ENV_FILE',
       defaultValue: '.env.test',
-      description: 'Plik konfiguracji przekazany z Warehouse deployment'
+      description: 'BAT runs only against the test environment (.env.test)'
     )
   }
   environment {
-    CONTAINER_NAME = "${params.ENV_FILE == '.env.test' ? 'warehouse-app-test' : 'warehouse-app-prod'}"
+    CONTAINER_NAME = 'warehouse-app-test'
     WAREHOUSE_ENV_FILE = "${params.ENV_FILE}"
   }
   stages {
     stage('Resolve App URL') {
       steps {
         script {
+          if (params.ENV_FILE != '.env.test') {
+            error('Basic Acceptance Tests run only against .env.test; refusing to test another environment.')
+          }
           def appIp = sh(
             label: 'Resolve application container address',
             script: '''docker inspect \
@@ -41,12 +44,12 @@ pipeline {
     }
     stage('Prepare DB') {
       steps {
-        withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
+        withCredentials([file(credentialsId: 'warehouse-test-env', variable: 'TEST_ENV_FILE')]) {
           sh '''
             APP_URL="$WAREHOUSE_BASE_URL"
             set +x
             TMP_ENV=$(mktemp)
-            tr -d '\r' < "$PRODUCTION_ENV_FILE" > "$TMP_ENV"
+            tr -d '\r' < "$TEST_ENV_FILE" > "$TMP_ENV"
             set -a
             . "$TMP_ENV"
             set +a
@@ -76,12 +79,12 @@ with urllib.request.urlopen(req) as resp:
     }
     stage('Run Basic Acceptance Tests') {
       steps {
-        withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
+        withCredentials([file(credentialsId: 'warehouse-test-env', variable: 'TEST_ENV_FILE')]) {
           sh '''
             APP_URL="$WAREHOUSE_BASE_URL"
             set +x
             TMP_ENV=$(mktemp)
-            tr -d '\r' < "$PRODUCTION_ENV_FILE" > "$TMP_ENV"
+            tr -d '\r' < "$TEST_ENV_FILE" > "$TMP_ENV"
             set -a
             . "$TMP_ENV"
             set +a
@@ -123,12 +126,12 @@ with urllib.request.urlopen(req) as resp:
             reportName: 'Basic Acceptance API Orders and Concurrency Report'
         ])
       archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test_API_orders_and_concurrency.html,test-results/**', allowEmptyArchive: true
-      withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
+      withCredentials([file(credentialsId: 'warehouse-test-env', variable: 'TEST_ENV_FILE')]) {
         sh returnStatus: true, label: 'Reset database after tests', script: '''
           APP_URL="$WAREHOUSE_BASE_URL"
           set +x
           TMP_ENV=$(mktemp)
-          tr -d '\r' < "$PRODUCTION_ENV_FILE" > "$TMP_ENV"
+          tr -d '\r' < "$TEST_ENV_FILE" > "$TMP_ENV"
           set -a
           . "$TMP_ENV"
           set +a

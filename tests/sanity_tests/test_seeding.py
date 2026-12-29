@@ -60,7 +60,7 @@ def test_check_seeded_products(api_client):
             "quantity": 7,
             "category_id": 2,
             "category": {"id": 2, "name": "Laptopy"},
-            "sku": "LAP_ASU_ROG_STRIX_G16",
+            "sku": "LAP_ASU_ROG_G16",
             "is_active": True,
         },
     ]
