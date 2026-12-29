@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import update
@@ -65,11 +66,15 @@ def add_product(session: Session, product_in: ProductCreate):
                 )
             )
     else:
+        normalized_sku = (
+            product_in.sku.strip() if product_in.sku is not None else None
+        ) or f"SKU-{uuid4().hex[:6].upper()}"
         db_product = Product(
             name=product_in.name,
             price_grosze=from_zloty_to_grosze(product_in.price),
             quantity=product_in.quantity,
             category_id=category.id,
+            sku=normalized_sku,
         )
         session.add(db_product)
         try:
@@ -127,12 +132,94 @@ def add_category(session: Session, category_in: CategoryCreate):
     return category
 
 
+def update_product(session: Session, product_id: int, product_in):
+    """Update an existing product in the catalog."""
+    product = session.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    data = product_in.model_dump(exclude_unset=True)
+
+    if "category_name" in data:
+        category_name = data.pop("category_name")
+        statement = select(Category).where(Category.name == category_name)
+        category = session.exec(statement).first()
+        if not category:
+            category = Category(name=category_name)
+            session.add(category)
+            session.flush()
+        product.category_id = category.id
+
+    if "price" in data:
+        price = data.pop("price")
+        product.price_grosze = from_zloty_to_grosze(price)
+
+    for key, value in data.items():
+        setattr(product, key, value)
+
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Product with this name or SKU already exists",
+        ) from exc
+
+    session.refresh(product)
+    return product
+
+
+def adjust_stock(session: Session, product_id: int, adjustment):
+    """Adjust stock quantity for a product."""
+    product = session.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    stmt = (
+        update(Product)
+        .where(
+            Product.id == product_id,
+            Product.quantity + adjustment.quantity_delta >= 0,
+        )
+        .values(quantity=Product.quantity + adjustment.quantity_delta)
+    )
+    result = session.exec(stmt)
+    if result.rowcount == 0:
+        session.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Stock quantity cannot be negative",
+        )
+
+    session.refresh(product)
+
+    stock_movement = StockMovement(
+        product_id=product.id,
+        movement_type=MovementType.ADJUSTMENT,
+        quantity_delta=adjustment.quantity_delta,
+        quantity_after=product.quantity,
+        reason=adjustment.reason,
+    )
+    session.add(stock_movement)
+
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+    session.refresh(product)
+    return product
+
+
 def get_products(
     session: Session,
     category_id: int | None = None,
     name: str | None = None,
     max_price: Decimal | None = None,
     status: str | None = None,
+    include_inactive: bool = False,
 ):
     statement = select(Product)
 
@@ -151,6 +238,9 @@ def get_products(
         statement = statement.where(Product.quantity > 0)
     elif status == "out_of_stock":
         statement = statement.where(Product.quantity <= 0)
+
+    if not include_inactive:
+        statement = statement.where(Product.is_active)
 
     return session.exec(statement).all()
 

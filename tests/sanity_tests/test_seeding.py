@@ -30,6 +30,8 @@ def test_check_seeded_products(api_client):
             "quantity": 20,
             "category_id": 1,
             "category": {"id": 1, "name": "Monitory"},
+            "sku": "MON_LEN_27Q_10",
+            "is_active": True,
         },
         {
             "id": 2,
@@ -38,6 +40,8 @@ def test_check_seeded_products(api_client):
             "quantity": 15,
             "category_id": 1,
             "category": {"id": 1, "name": "Monitory"},
+            "sku": "MON_SAM_ODY_G5",
+            "is_active": True,
         },
         {
             "id": 3,
@@ -46,6 +50,8 @@ def test_check_seeded_products(api_client):
             "quantity": 150,
             "category_id": 3,
             "category": {"id": 3, "name": "Myszy"},
+            "sku": "MYS_LOG_LIFT",
+            "is_active": True,
         },
         {
             "id": 4,
@@ -54,6 +60,8 @@ def test_check_seeded_products(api_client):
             "quantity": 7,
             "category_id": 2,
             "category": {"id": 2, "name": "Laptopy"},
+            "sku": "LAP_ASU_ROG_STRIX_G16",
+            "is_active": True,
         },
     ]
 

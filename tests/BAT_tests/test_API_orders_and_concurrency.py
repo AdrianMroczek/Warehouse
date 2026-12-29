@@ -166,6 +166,7 @@ def test_order_rolls_back_on_commit_error(tmp_path, monkeypatch):
             price_grosze=10000,
             quantity=5,
             category_id=category.id,
+            sku="ROLLBACK-SKU",
         )
         session.add(product)
         session.commit()

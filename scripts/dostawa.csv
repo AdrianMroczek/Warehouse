@@ -1,9 +1,9 @@
-Name,Price,Quantity,Category
-Monitor ASUS TUF Gaming VG249QM5A,699.99,20,Monitory
-HP 15-FC0001NW,2599.99,11,Laptopy
-ASUS TUF Gaming A16 FA608UH-R7165W 16,4599.99,6,Laptopy
-DELL Inspiron 3530-8026 15.6,2499.00,0,Laptopy
-Logitech G Pro X2 Superstrike,769.00,76,Myszy
-Logitech G502 Hero,195.00,130,Myszy
-Corsair Katar Pro,85.40,90,Myszy
-Corsair Scimitar Elite,639.83,0,Myszy
+Name,Price,Quantity,Category,SKU
+Monitor ASUS TUF Gaming VG249QM5A,699.99,20,Monitory,MON_ASU_VG249QM5A
+HP 15-FC0001NW,2599.99,11,Laptopy,LAP_HP_15FC0001NW
+ASUS TUF Gaming A16 FA608UH-R7165W 16,4599.99,6,Laptopy,
+DELL Inspiron 3530-8026 15.6,2499.00,0,Laptopy,LAP_DEL_INS_3530
+Logitech G Pro X2 Superstrike,769.00,76,Myszy,MYS_LOG_GPX2
+Logitech G502 Hero,195.00,130,Myszy,
+Corsair Katar Pro,85.40,90,Myszy,MYS_COR_KATAR
+Corsair Scimitar Elite,639.83,0,Myszy,MYS_COR_SCIMITAR

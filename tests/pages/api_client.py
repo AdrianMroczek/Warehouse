@@ -38,12 +38,14 @@ class WarehouseApiClient:
         price: Decimal | str | float | int,
         quantity: int,
         category_name: str,
+        sku: str | None = None,
     ):
         json = {
             "name": name,
             "price": str(price) if isinstance(price, Decimal) else price,
             "quantity": quantity,
             "category_name": category_name,
+            "sku": sku,
         }
         response = self.session.post(
             self._url("/api/employee/products"), json=json, timeout=self.timeout
@@ -88,5 +90,22 @@ class WarehouseApiClient:
     def get_stock_movements(self, **params):
         response = self.session.get(
             self._url("/api/stock-movements"), params=params, timeout=self.timeout
+        )
+        return response
+
+    def update_product(self, product_id: int, **fields):
+        response = self.session.patch(
+            self._url(f"/api/employee/products/{product_id}"),
+            json=fields,
+            timeout=self.timeout,
+        )
+        return response
+
+    def adjust_stock(self, product_id: int, quantity_delta: int, reason: str):
+        json = {"quantity_delta": quantity_delta, "reason": reason}
+        response = self.session.post(
+            self._url(f"/api/employee/products/{product_id}/adjust-stock"),
+            json=json,
+            timeout=self.timeout,
         )
         return response
