@@ -71,10 +71,19 @@ class OrderItem(SQLModel, table=True):
     quantity: int
     unit_price_grosze: int
     order: Order | None = Relationship(back_populates="items")
+    product: Product | None = Relationship()
 
     @property
     def unit_price(self) -> Decimal:
         return from_grosze_to_zloty(self.unit_price_grosze)
+
+    @property
+    def product_name(self) -> str | None:
+        return self.product.name if self.product else None
+
+    @property
+    def sku(self) -> str | None:
+        return self.product.sku if self.product else None
 
 
 class StockMovement(SQLModel, table=True):

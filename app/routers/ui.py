@@ -17,3 +17,21 @@ def read_root(request: Request, session: Session = Depends(get_session)):
     return templates.TemplateResponse(
         "index.html", {"request": request, "products": products}
     )
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(request: Request):
+    """Render the login page."""
+    return templates.TemplateResponse("login.html", {"request": request})
+
+
+@router.get("/register", response_class=HTMLResponse)
+def register_page(request: Request):
+    """Render the registration page."""
+    return templates.TemplateResponse("register.html", {"request": request})
+
+
+@router.get("/my-orders", response_class=HTMLResponse)
+def my_orders_page(request: Request):
+    """Render the customer's orders page."""
+    return templates.TemplateResponse("my_orders.html", {"request": request})

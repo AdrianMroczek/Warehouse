@@ -1,32 +1,3 @@
-function showStatusMessage(message, type = 'danger') {
-    const container = document.getElementById('statusMessage');
-    if (!container) return;
-    container.className = `alert alert-${type}`;
-    container.textContent = message;
-}
-
-function clearStatusMessage() {
-    const container = document.getElementById('statusMessage');
-    if (!container) return;
-    container.className = 'alert d-none';
-    container.textContent = '';
-}
-
-async function extractErrorMessage(response, fallback) {
-    try {
-        const data = await response.json();
-        if (data && typeof data.detail === 'string') {
-            return data.detail;
-        }
-        if (data && Array.isArray(data.detail) && data.detail.length > 0) {
-            return data.detail.map(item => item.msg || String(item)).join(', ');
-        }
-    } catch (_) {
-        // Non-JSON error response; fall back to default message.
-    }
-    return `${fallback} (HTTP ${response.status})`;
-}
-
 async function orderProduct(productId) {
     const btn = document.getElementById(`btn-${productId}`);
     const qtyBadge = document.getElementById(`qty-${productId}`);
@@ -42,6 +13,7 @@ async function orderProduct(productId) {
     try {
         const response = await fetch(`/api/products/${productId}/order?order_quantity=${encodeURIComponent(quantity)}`, {
             method: 'POST',
+            headers: getAuthHeaders(),
         });
 
         if (response.ok) {
@@ -59,6 +31,10 @@ async function orderProduct(productId) {
             }
 
             showStatusMessage(`Sukces: ${data.message}`, 'success');
+        } else if (response.status === 401) {
+            clearToken();
+            updateNavbarUser(null);
+            showStatusMessage('Sesja wygasła. Zaloguj się ponownie lub złóż zamówienie jako gość.', 'warning');
         } else {
             const message = await extractErrorMessage(response, 'Nie udało się złożyć zamówienia.');
             if (response.status === 409) {

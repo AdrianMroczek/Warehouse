@@ -11,6 +11,7 @@ pipeline {
     IMAGE_NAME = "warehouse-app:${BUILD_NUMBER}"
     CONTAINER_NAME = "${params.ENV_FILE == '.env.test' ? 'warehouse-app-test' : 'warehouse-app-prod'}"
     WAREHOUSE_ENV_FILE = "${params.ENV_FILE}"
+    ENVIRONMENT_NAME = "${params.ENV_FILE == '.env.test' ? 'test' : 'production'}"
     HOST_PORT = '8000'
   }
   stages {
@@ -23,11 +24,14 @@ pipeline {
       steps {
         script {
           sh '''
-            docker ps -aq --filter "publish=$HOST_PORT" |
-              while IFS= read -r container_id; do
-                [ -n "$container_id" ] && docker rm -f "$container_id"
-              done
-            docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+            if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+              OWNER=$(docker inspect --format '{{index .Config.Labels "com.warehouse.owner"}}' "$CONTAINER_NAME")
+              if [ "$OWNER" != "warehouse-jenkins" ]; then
+                echo "Refusing to remove container '$CONTAINER_NAME': owner label is '$OWNER', expected 'warehouse-jenkins'." >&2
+                exit 1
+              fi
+              docker rm -f "$CONTAINER_NAME" >/dev/null
+            fi
           '''
           def appNetwork = sh(
             label: 'Resolve Jenkins Docker network',
@@ -47,6 +51,9 @@ pipeline {
                 -p "\$HOST_PORT:8000" \
                 --env-file "\$SELECTED_ENV_FILE" \
                 -e "WAREHOUSE_ENV_FILE=\$WAREHOUSE_ENV_FILE" \
+                --label "com.warehouse.owner=warehouse-jenkins" \
+                --label "com.warehouse.environment=\$ENVIRONMENT_NAME" \
+                --label "com.warehouse.build=\$BUILD_NUMBER" \
                 --name "\$CONTAINER_NAME" \
                 "\$IMAGE_NAME"
             """

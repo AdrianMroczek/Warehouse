@@ -127,6 +127,8 @@ class OrderItemRead(SQLModel):
     product_id: int
     quantity: int
     unit_price: Decimal
+    product_name: str | None = None
+    sku: str | None = None
 
 
 class OrderRead(SQLModel):
