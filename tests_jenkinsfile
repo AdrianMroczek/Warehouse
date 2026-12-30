@@ -94,6 +94,7 @@ with urllib.request.urlopen(req) as resp:
             .venv/bin/python -m pytest tests/BAT_tests/test_UI_functions_and_values.py --html=test_UI_functions_and_values.html --self-contained-html
             .venv/bin/python -m pytest tests/BAT_tests/test_API_validation.py --html=test_API_validation.html --self-contained-html
             .venv/bin/python -m pytest tests/BAT_tests/test_API_orders_and_concurrency.py --html=test_API_orders_and_concurrency.html --self-contained-html
+            .venv/bin/python -m pytest tests/BAT_tests/test_auth_and_my_orders.py --html=test_auth_and_my_orders.html --self-contained-html
           '''
         }
       }
@@ -125,7 +126,15 @@ with urllib.request.urlopen(req) as resp:
             reportFiles: 'test_API_orders_and_concurrency.html',
             reportName: 'Basic Acceptance API Orders and Concurrency Report'
         ])
-      archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test_API_orders_and_concurrency.html,test-results/**', allowEmptyArchive: true
+        publishHTML(target: [
+            allowMissing: true,
+            alwaysLinkToLastBuild: true,
+            keepAll: true,
+            reportDir: '.',
+            reportFiles: 'test_auth_and_my_orders.html',
+            reportName: 'Basic Acceptance Auth and My Orders Report'
+        ])
+      archiveArtifacts artifacts: 'test_UI_functions_and_values.html,test_API_validation.html,test_API_orders_and_concurrency.html,test_auth_and_my_orders.html,test-results/**', allowEmptyArchive: true
     }
   }
 }
