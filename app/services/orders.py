@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 from sqlalchemy import update
+from sqlalchemy.orm import selectinload
 from sqlmodel import Session, select
 
 from app.models import (
@@ -76,12 +77,18 @@ def order_product(
 
 def get_orders(session: Session):
     """Retrieve all orders from db."""
-    return session.exec(select(Order)).all()
+    return session.exec(
+        select(Order).options(selectinload(Order.items).selectinload(OrderItem.product))
+    ).all()
 
 
 def get_order(session: Session, order_id: int):
     """Retrieve a specific order by its ID."""
-    order = session.get(Order, order_id)
+    order = session.exec(
+        select(Order)
+        .where(Order.id == order_id)
+        .options(selectinload(Order.items).selectinload(OrderItem.product))
+    ).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
@@ -89,13 +96,21 @@ def get_order(session: Session, order_id: int):
 
 def get_my_orders(session: Session, user_id: int):
     """Retrieve all orders belonging to a specific user."""
-    return session.exec(select(Order).where(Order.user_id == user_id)).all()
+    return session.exec(
+        select(Order)
+        .where(Order.user_id == user_id)
+        .options(selectinload(Order.items).selectinload(OrderItem.product))
+    ).all()
 
 
 def get_my_order(session: Session, order_id: int, user_id: int):
     """Retrieve a specific order belonging to a user."""
-    order = session.get(Order, order_id)
-    if not order or order.user_id != user_id:
+    order = session.exec(
+        select(Order)
+        .where(Order.id == order_id, Order.user_id == user_id)
+        .options(selectinload(Order.items).selectinload(OrderItem.product))
+    ).first()
+    if not order:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
 

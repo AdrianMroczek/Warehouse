@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Moje zamówienia - Warehouse System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Moje zamówienia</h1>
+    <a href="/" class="btn btn-outline-secondary btn-sm">Wróć do katalogu</a>
+</div>
+
+<div id="ordersAuthPrompt" class="alert alert-warning d-none">
+    Zaloguj się, aby zobaczyć swoje zamówienia.
+    <a href="/login" class="alert-link">Przejdź do logowania</a>.
+</div>
+
+<div id="ordersEmpty" class="alert alert-info d-none">
+    Nie masz jeszcze żadnych zamówień.
+    <a href="/" class="alert-link">Przejdź do katalogu produktów</a>.
+</div>
+
+<div id="ordersCard" class="card shadow d-none mb-4">
+    <div class="card-body">
+        <table class="table table-hover mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>ID</th>
+                    <th>Data</th>
+                    <th>Status</th>
+                    <th>Kwota</th>
+                    <th>Akcja</th>
+                </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<div id="orderDetailsCard" class="card shadow d-none">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span id="orderDetailsTitle" class="fw-semibold">Szczegóły zamówienia</span>
+        <button type="button" id="closeOrderDetails" class="btn btn-sm btn-outline-secondary">Zamknij</button>
+    </div>
+    <div class="card-body">
+        <p id="orderDetailsMeta" class="text-muted small mb-3"></p>
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Produkt</th>
+                    <th>SKU</th>
+                    <th>Ilość</th>
+                    <th>Cena jedn.</th>
+                    <th>Wartość</th>
+                </tr>
+            </thead>
+            <tbody id="orderDetailsBody"></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/my_orders.js') }}"></script>
+{% endblock %}
