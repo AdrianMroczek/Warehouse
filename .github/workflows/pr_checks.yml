@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linter-check:
     runs-on: ubuntu-latest
@@ -57,4 +61,57 @@ jobs:
         with:
           name: ruff-format-report
           path: ruff-format-report.txt
+          if-no-files-found: ignore
+  sanity-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Load test environment
+        run: grep -E '^[A-Z_]+=' .env.test >> "$GITHUB_ENV"
+
+      - name: Start application
+        run: |
+          mkdir -p db
+          WAREHOUSE_ENV_FILE=.env.test nohup python -m uvicorn app.main_warehouse:app --host 127.0.0.1 --port 8000 > app.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/api/products > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Application did not become ready"
+          cat app.log
+          exit 1
+
+      - name: Run sanity seeding tests
+        run: python -m pytest tests/sanity_tests/test_seeding.py --html=report_seeding.html --self-contained-html
+
+      - name: Run sanity UI tests
+        run: python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html
+
+      - name: Upload sanity reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sanity-reports
+          path: |
+            report_seeding.html
+            report_UI.html
+            test-results/
+            app.log
           if-no-files-found: ignore
