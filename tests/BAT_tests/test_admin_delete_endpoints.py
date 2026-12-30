@@ -4,7 +4,7 @@ from tests.pages.api_client import WarehouseApiClient
 
 
 def test_admin_delete_endpoints_cleanup_flow(api_client, guest_api_client):
-    run_id = uuid4().hex[:8]
+    run_id = uuid4().hex[:4]
     product_name = f"Delete Endpoint Product {run_id}"
     category_name = f"Delete Endpoint Category {run_id}"
     customer_email = f"delete-endpoint-{run_id}@example.com"
