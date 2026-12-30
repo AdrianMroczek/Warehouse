@@ -32,8 +32,10 @@ development, test automation and DevOps in one repository.
   later price changes do not rewrite order history.
 - Cancelling an order restores stock and records a compensating movement;
   cancelling twice is rejected with `409`.
-- Authenticated customers can list and inspect their own orders. Ordering as
-  a guest is also possible; such orders have no owner.
+- Authenticated customers can list and inspect their own orders, including
+  product name, SKU, quantity, unit price and line total. Ordering as a guest
+  is also possible; such orders have no owner and do not appear in any
+  customer's order list.
 
 ### Users and access control
 
@@ -48,10 +50,18 @@ development, test automation and DevOps in one repository.
 
 ### Web UI
 
-- Server-rendered catalog page (Jinja2 + Bootstrap) with filtering by name,
-  category, maximum price and availability, SKU display and ordering from
-  the table.
-- Product data is inserted into the DOM as text, not HTML.
+- Server-rendered pages (Jinja2 + Bootstrap): catalog (`/`), login
+  (`/login`), registration (`/register`) and My orders (`/my-orders`).
+- Catalog filtering by name, category, maximum price and availability, SKU
+  display and ordering from the table, as a guest or as a logged-in customer.
+- Registration logs the new customer in automatically. The navbar shows the
+  current user's email and role, links to My orders and offers logout.
+- My orders shows the customer's orders with date, status and total, plus a
+  details view with product name, SKU, quantity, unit price and line total.
+- The JWT is stored in browser `localStorage` and sent as a bearer token.
+  An expired or invalid token clears the session in the UI; ordering can
+  then continue as a guest or after logging in again.
+- Product and order data is inserted into the DOM as text, not HTML.
 
 ## Technology stack
 
@@ -72,7 +82,7 @@ development, test automation and DevOps in one repository.
 Warehouse/
 ├── .env.test                  # Tracked test configuration with dummy credentials
 ├── .github/workflows/
-│   └── pr_checks.yml          # Ruff lint and format checks on pull requests
+│   └── pr_checks.yml          # Ruff checks and sanity tests on pull requests
 ├── app/
 │   ├── main_warehouse.py      # FastAPI application assembly and lifespan
 │   ├── config.py              # Central pydantic-settings configuration
@@ -83,14 +93,17 @@ Warehouse/
 │   ├── routers/               # admin, auth, client, employee, ui
 │   ├── services/              # admin, auth, catalog, orders business logic
 │   ├── helper_tools/          # money conversion, password/JWT security
-│   ├── templates/             # Jinja2 catalog page
-│   └── static/js/             # filtering.js, ordering.js
+│   ├── templates/             # Jinja2 pages: catalog, login, register,
+│   │                          #   my orders
+│   └── static/js/             # auth, filtering, ordering, login, register,
+│                              #   my orders
 ├── tests/
 │   ├── conftest.py            # Shared fixtures (API clients, admin login)
 │   ├── pages/                 # Playwright page objects and API client
 │   ├── sanity_tests/          # Seeding and UI smoke tests
 │   └── BAT_tests/             # Basic Acceptance Tests: UI, API validation,
-│                              #   orders/concurrency, admin security
+│                              #   orders/concurrency, auth/my orders,
+│                              #   admin security
 ├── scripts/
 │   ├── restock.sh             # CSV restocking through the API
 │   ├── reset_env.sh           # Local log/database cleanup helper
@@ -135,8 +148,8 @@ Notes:
 - If both admin variables are set, an admin account is created on startup
   when it does not exist yet. Changing the password variable later does not
   change the stored password.
-- Enable reset only where deleting catalog, order and movement data is
-  acceptable. Reset does not delete user accounts.
+- Enable reset only where deleting catalog, order, movement and customer
+  account data is acceptable. Reset preserves admin accounts.
 - `.env.test` is the tracked test-environment configuration. It contains
   dummy test credentials, uses its own database file (`stocks_test.db`) and
   enables reset. Both environments use port 8000, so only one of them runs
@@ -197,6 +210,9 @@ Authentication is a JWT bearer token: `Authorization: Bearer <token>`.
 | Method | Path | Access | Description |
 |---|---|---|---|
 | `GET` | `/` | public | Catalog web page |
+| `GET` | `/login` | public | Login web page |
+| `GET` | `/register` | public | Registration web page |
+| `GET` | `/my-orders` | public page, data requires login | My orders web page |
 | `GET` | `/api/products` | public | List products; filters: `category_id`, `name`, `max_price`, `status` (`in_stock`/`out_of_stock`), `include_inactive` |
 | `GET` | `/api/categories` | public | List categories |
 | `POST` | `/api/auth/register` | public | Register a customer account |
@@ -214,7 +230,7 @@ Authentication is a JWT bearer token: `Authorization: Bearer <token>`.
 | `POST` | `/api/orders/{order_id}/cancel` | employee, admin | Cancel an order and restore stock |
 | `GET` | `/api/stock-movements` | employee, admin | Stock movements; filters: `product_id`, `movement_type` |
 | `POST` | `/api/seed` | admin | Seed sample catalog data (skipped when not empty) |
-| `DELETE` | `/api/reset` | admin | Delete catalog, orders and movements (requires reset enabled) |
+| `DELETE` | `/api/reset` | admin | Delete catalog, orders, movements and non-admin users (requires reset enabled) |
 
 Example product creation:
 
@@ -237,7 +253,8 @@ Prices are accepted and returned as decimal strings with two decimal places.
 - **Order** — `id`, `status` (`created`/`completed`/`cancelled`),
   `total_amount_grosze`, `created_at`, optional `user_id`.
 - **OrderItem** — `id`, `order_id`, `product_id`, `quantity`,
-  `unit_price_grosze` (price snapshot).
+  `unit_price_grosze` (price snapshot). The API also exposes the product's
+  current name and SKU for display in order details.
 - **StockMovement** — `id`, `product_id`, optional `order_id`,
   `movement_type`, `quantity_delta`, `quantity_after`, `reason`,
   `created_at`.
@@ -301,6 +318,10 @@ Test suites:
 - `tests/BAT_tests/test_API_orders_and_concurrency.py` — price snapshots,
   cancellation, concurrent orders without overselling, transaction rollback
   and grosze price precision.
+- `tests/BAT_tests/test_auth_and_my_orders.py` — registration with automatic
+  login, duplicate email, empty order list, logout, wrong password, ordering
+  as a logged-in customer, order details, guest ordering and isolation
+  between customers' orders. The tests run in order against shared state.
 - `tests/BAT_tests/test_admin_security.py` — guest seed/reset are rejected
   with `401`, and reset returns `404` when disabled. Run it against a server
   started with `WAREHOUSE_ENABLE_RESET=false`; it is not part of the Jenkins
@@ -332,17 +353,24 @@ access to the Docker daemon:
 - `Warehouse_BAT_Tests` (`tests_jenkinsfile`) runs only against the test
   environment. It resolves the application container address, logs in as the
   test admin, resets the test database, loads `scripts/dostawa.csv`, runs
-  the UI and API acceptance suites and publishes pytest-html reports. The
-  environment and its data are left in place afterwards for manual testing.
+  the UI, API and auth/my-orders acceptance suites and publishes a
+  pytest-html report for each suite. The environment and its data are left
+  in place afterwards for manual testing.
 
 Jenkins reads environment files from **Secret file** credentials, selected by
 `ENV_FILE`: `warehouse-production-env` for `.env` and `warehouse-test-env`
 for `.env.test`. Upload a copy of each file under its credential ID and keep
 the test credential in sync with the tracked `.env.test`.
 
-> **Warning:** both environments publish host port 8000, so starting one
-> removes the other's container. The acceptance tests reset and restock the
-> test database; they never run against `.env`.
+Deployment removes only a previous container with the same name and the
+`com.warehouse.owner=warehouse-jenkins` label; containers also carry
+environment and build-number labels. A foreign container is never removed.
+
+> **Warning:** both environments publish host port 8000, so only one can run
+> at a time. If the other environment's container is still running, stop or
+> remove it before deploying, otherwise the new container cannot bind the
+> port. The acceptance tests reset and restock the test database; they never
+> run against `.env`.
 
 ## Current limitations
 
@@ -351,6 +379,10 @@ the test credential in sync with the tracked `.env.test`.
   bootstrap creates one admin; employee accounts cannot be created through
   the API.
 - Guest ordering is allowed and produces orders without an owner.
+- The web UI stores the JWT in `localStorage` and loads Bootstrap from a CDN;
+  both are acceptable for this showcase, not a production hardening model.
+- Order details show the product's current name and SKU; only the unit price
+  is stored as an order-time snapshot.
 - The acceptance tests assume a clean database and are not idempotent against
   a database that already contains their test data.
 
