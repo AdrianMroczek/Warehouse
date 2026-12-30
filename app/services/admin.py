@@ -2,7 +2,15 @@ from fastapi import HTTPException
 from sqlmodel import Session, delete, select
 
 from app.config import settings
-from app.models import Category, Order, OrderItem, Product, StockMovement
+from app.models import (
+    Category,
+    Order,
+    OrderItem,
+    Product,
+    StockMovement,
+    User,
+    UserRole,
+)
 
 
 def seed_database(session: Session):
@@ -55,7 +63,7 @@ def seed_database(session: Session):
 
 
 def reset_database(session: Session):
-    """Deletes all data from the database."""
+    """Deletes all data from the database except admin accounts."""
     if not settings.warehouse_enable_reset:
         raise HTTPException(status_code=404, detail="Not found")
     session.exec(delete(StockMovement))
@@ -63,5 +71,6 @@ def reset_database(session: Session):
     session.exec(delete(Order))
     session.exec(delete(Product))
     session.exec(delete(Category))
+    session.exec(delete(User).where(User.role != UserRole.ADMIN))
     session.commit()
     return {"message": "Database reset successful"}
