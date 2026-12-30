@@ -11,7 +11,7 @@ pipeline {
     IMAGE_NAME = "warehouse-app:${BUILD_NUMBER}"
     CONTAINER_NAME = "${params.ENV_FILE == '.env.test' ? 'warehouse-app-test' : 'warehouse-app-prod'}"
     WAREHOUSE_ENV_FILE = "${params.ENV_FILE}"
-    HOST_PORT = "${params.ENV_FILE == '.env.test' ? '8001' : '8000'}"
+    HOST_PORT = '8000'
   }
   stages {
     stage('Docker Build') {
@@ -39,24 +39,13 @@ pipeline {
           if (!appNetwork) {
             error('Unable to determine the Jenkins Docker network.')
           }
-          if (params.ENV_FILE == '.env') {
-            withCredentials([file(credentialsId: 'warehouse-production-env', variable: 'PRODUCTION_ENV_FILE')]) {
-              sh """
-                docker run -d \
-                  --network '$appNetwork' \
-                  -p "\$HOST_PORT:8000" \
-                  --env-file "\$PRODUCTION_ENV_FILE" \
-                  -e "WAREHOUSE_ENV_FILE=\$WAREHOUSE_ENV_FILE" \
-                  --name "\$CONTAINER_NAME" \
-                  "\$IMAGE_NAME"
-              """
-            }
-          } else {
+          def credentialsId = params.ENV_FILE == '.env.test' ? 'warehouse-test-env' : 'warehouse-production-env'
+          withCredentials([file(credentialsId: credentialsId, variable: 'SELECTED_ENV_FILE')]) {
             sh """
               docker run -d \
                 --network '$appNetwork' \
                 -p "\$HOST_PORT:8000" \
-                --env-file "\$WAREHOUSE_ENV_FILE" \
+                --env-file "\$SELECTED_ENV_FILE" \
                 -e "WAREHOUSE_ENV_FILE=\$WAREHOUSE_ENV_FILE" \
                 --name "\$CONTAINER_NAME" \
                 "\$IMAGE_NAME"
@@ -109,7 +98,21 @@ pipeline {
         expression { params.ENV_FILE == '.env.test' }
       }
       steps {
-        sh '.venv/bin/python -m pytest tests/sanity_tests/test_seeding.py --html=report_seeding.html --self-contained-html'
+        withCredentials([file(credentialsId: 'warehouse-test-env', variable: 'TEST_ENV_FILE')]) {
+          sh '''
+            APP_URL="$WAREHOUSE_BASE_URL"
+            set +x
+            TMP_ENV=$(mktemp)
+            tr -d '\r' < "$TEST_ENV_FILE" > "$TMP_ENV"
+            set -a
+            . "$TMP_ENV"
+            set +a
+            rm -f "$TMP_ENV"
+            export WAREHOUSE_BASE_URL="$APP_URL"
+            set -x
+            .venv/bin/python -m pytest tests/sanity_tests/test_seeding.py --html=report_seeding.html --self-contained-html
+          '''
+        }
       }
     }
     stage('Sanity UI Test') {
@@ -117,10 +120,27 @@ pipeline {
         expression { params.ENV_FILE == '.env.test' }
       }
       steps {
-        sh '.venv/bin/python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html'
+        withCredentials([file(credentialsId: 'warehouse-test-env', variable: 'TEST_ENV_FILE')]) {
+          sh '''
+            APP_URL="$WAREHOUSE_BASE_URL"
+            set +x
+            TMP_ENV=$(mktemp)
+            tr -d '\r' < "$TEST_ENV_FILE" > "$TMP_ENV"
+            set -a
+            . "$TMP_ENV"
+            set +a
+            rm -f "$TMP_ENV"
+            export WAREHOUSE_BASE_URL="$APP_URL"
+            set -x
+            .venv/bin/python -m pytest tests/sanity_tests/test_UI_sanity.py --html=report_UI.html --self-contained-html
+          '''
+        }
       }
     }
     stage('Run Basic Acceptance Tests') {
+      when {
+        expression { params.ENV_FILE == '.env.test' }
+      }
       steps {
         build job: 'Warehouse_BAT_Tests',
           wait: true,
@@ -134,13 +154,7 @@ pipeline {
   post {
     always {
       script {
-        if (params.ENV_FILE == '.env.test') {
-          sh returnStatus: true, label: 'Reset test database', script: 'curl --fail --silent --show-error -X DELETE "$WAREHOUSE_BASE_URL/api/reset"'
-        }
         sh returnStatus: true, label: 'Capture Docker logs', script: 'docker logs "$CONTAINER_NAME" > "docker-$BUILD_NUMBER.log" 2>&1'
-        if (params.ENV_FILE == '.env.test') {
-          sh returnStatus: true, label: 'Remove test container', script: 'docker rm -f "$CONTAINER_NAME"'
-        }
       }
       publishHTML(target: [
         allowMissing: true,
