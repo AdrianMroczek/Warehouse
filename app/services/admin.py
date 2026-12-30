@@ -74,3 +74,17 @@ def reset_database(session: Session):
     session.exec(delete(User).where(User.role != UserRole.ADMIN))
     session.commit()
     return {"message": "Database reset successful"}
+
+
+def delete_user(session: Session, user_id: int):
+    """Delete a non-admin user without orders."""
+    user = session.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.role == UserRole.ADMIN:
+        raise HTTPException(status_code=409, detail="Admin users cannot be deleted")
+    has_orders = session.exec(select(Order).where(Order.user_id == user_id)).first()
+    if has_orders:
+        raise HTTPException(status_code=409, detail="User has orders")
+    session.delete(user)
+    session.commit()

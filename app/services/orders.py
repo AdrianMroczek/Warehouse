@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.orm import selectinload
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
 from app.models import (
     MovementType,
@@ -166,3 +166,27 @@ def get_stock_movements(
     if movement_type is not None:
         query = query.where(StockMovement.movement_type == movement_type)
     return session.exec(query).all()
+
+
+def delete_order(session: Session, order_id: int):
+    """Delete an order with its items and stock movements.
+
+    This is a data-cleanup operation: it does not restore stock. Use
+    cancel_order for the business operation that returns items to stock.
+    """
+    order = session.get(Order, order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    session.exec(delete(StockMovement).where(StockMovement.order_id == order_id))
+    session.exec(delete(OrderItem).where(OrderItem.order_id == order_id))
+    session.delete(order)
+    session.commit()
+
+
+def delete_stock_movement(session: Session, movement_id: int):
+    """Delete a single stock movement by ID."""
+    movement = session.get(StockMovement, movement_id)
+    if not movement:
+        raise HTTPException(status_code=404, detail="Stock movement not found")
+    session.delete(movement)
+    session.commit()
