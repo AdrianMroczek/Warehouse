@@ -229,6 +229,11 @@ Authentication is a JWT bearer token: `Authorization: Bearer <token>`.
 | `GET` | `/api/orders/{order_id}` | employee, admin | Order by ID |
 | `POST` | `/api/orders/{order_id}/cancel` | employee, admin | Cancel an order and restore stock |
 | `GET` | `/api/stock-movements` | employee, admin | Stock movements; filters: `product_id`, `movement_type` |
+| `DELETE` | `/api/employee/products/{product_id}` | admin | Delete a product without order/movement history (`409` when history exists) |
+| `DELETE` | `/api/employee/categories/{category_id}` | admin | Delete an empty category (`409` when it contains products) |
+| `DELETE` | `/api/orders/{order_id}` | admin | Delete an order with its items and movements; does not restore stock |
+| `DELETE` | `/api/stock-movements/{movement_id}` | admin | Delete a single stock movement |
+| `DELETE` | `/api/admin/users/{user_id}` | admin | Delete a non-admin user without orders |
 | `POST` | `/api/seed` | admin | Seed sample catalog data (skipped when not empty) |
 | `DELETE` | `/api/reset` | admin | Delete catalog, orders, movements and non-admin users (requires reset enabled) |
 
@@ -322,6 +327,9 @@ Test suites:
   login, duplicate email, empty order list, logout, wrong password, ordering
   as a logged-in customer, order details, guest ordering and isolation
   between customers' orders. The tests run in order against shared state.
+- `tests/BAT_tests/test_admin_delete_endpoints.py` — admin-only delete
+  endpoints for products, categories, orders, stock movements and users,
+  including `409` history guards and the full E2E cleanup order.
 - `tests/BAT_tests/test_admin_security.py` — guest seed/reset are rejected
   with `401`, and reset returns `404` when disabled. Run it against a server
   started with `WAREHOUSE_ENABLE_RESET=false`; it is not part of the Jenkins

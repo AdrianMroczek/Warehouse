@@ -146,3 +146,43 @@ def adjust_stock(
         product_id=product_id,
         adjustment=adjustment,
     )
+
+
+@router.delete(
+    "/api/employee/products/{product_id}",
+    status_code=204,
+    dependencies=[Depends(require_roles(UserRole.ADMIN))],
+)
+def delete_product(product_id: int, session: Session = Depends(get_session)):
+    """Delete a product without history (admin only)."""
+    catalog_service.delete_product(session=session, product_id=product_id)
+
+
+@router.delete(
+    "/api/employee/categories/{category_id}",
+    status_code=204,
+    dependencies=[Depends(require_roles(UserRole.ADMIN))],
+)
+def delete_category(category_id: int, session: Session = Depends(get_session)):
+    """Delete an empty category (admin only)."""
+    catalog_service.delete_category(session=session, category_id=category_id)
+
+
+@router.delete(
+    "/api/orders/{order_id}",
+    status_code=204,
+    dependencies=[Depends(require_roles(UserRole.ADMIN))],
+)
+def delete_order(order_id: int, session: Session = Depends(get_session)):
+    """Delete an order with items and movements (admin only)."""
+    orders_service.delete_order(session=session, order_id=order_id)
+
+
+@router.delete(
+    "/api/stock-movements/{movement_id}",
+    status_code=204,
+    dependencies=[Depends(require_roles(UserRole.ADMIN))],
+)
+def delete_stock_movement(movement_id: int, session: Session = Depends(get_session)):
+    """Delete a stock movement (admin only)."""
+    orders_service.delete_stock_movement(session=session, movement_id=movement_id)

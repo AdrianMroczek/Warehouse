@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.helper_tools.money import from_zloty_to_grosze
-from app.models import Category, MovementType, Product, StockMovement
+from app.models import Category, MovementType, OrderItem, Product, StockMovement
 from app.schemas import CategoryCreate, ProductCreate
 
 
@@ -248,3 +248,37 @@ def get_products(
 def get_categories(session: Session):
     """Retrieve all categories from db."""
     return session.exec(select(Category)).all()
+
+
+def delete_product(session: Session, product_id: int):
+    """Delete a product without order or stock-movement history."""
+    product = session.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    has_order_items = session.exec(
+        select(OrderItem).where(OrderItem.product_id == product_id)
+    ).first()
+    has_movements = session.exec(
+        select(StockMovement).where(StockMovement.product_id == product_id)
+    ).first()
+    if has_order_items or has_movements:
+        raise HTTPException(
+            status_code=409,
+            detail="Product has order or stock-movement history",
+        )
+    session.delete(product)
+    session.commit()
+
+
+def delete_category(session: Session, category_id: int):
+    """Delete a category that contains no products."""
+    category = session.get(Category, category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    has_products = session.exec(
+        select(Product).where(Product.category_id == category_id)
+    ).first()
+    if has_products:
+        raise HTTPException(status_code=409, detail="Category contains products")
+    session.delete(category)
+    session.commit()

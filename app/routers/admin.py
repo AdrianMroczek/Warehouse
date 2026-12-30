@@ -22,3 +22,9 @@ def seed_database(session: Session = Depends(get_session)):
 def reset_database(session: Session = Depends(get_session)):
     """Deletes all data from the database."""
     return admin_service.reset_database(session)
+
+
+@router.delete("/api/admin/users/{user_id}", status_code=204)
+def delete_user(user_id: int, session: Session = Depends(get_session)):
+    """Delete a non-admin user without orders."""
+    admin_service.delete_user(session=session, user_id=user_id)

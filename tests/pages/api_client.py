@@ -101,6 +101,32 @@ class WarehouseApiClient:
         )
         return response
 
+    def delete_product(self, product_id: int):
+        return self.session.delete(
+            self._url(f"/api/employee/products/{product_id}"), timeout=self.timeout
+        )
+
+    def delete_category(self, category_id: int):
+        return self.session.delete(
+            self._url(f"/api/employee/categories/{category_id}"),
+            timeout=self.timeout,
+        )
+
+    def delete_order(self, order_id: int):
+        return self.session.delete(
+            self._url(f"/api/orders/{order_id}"), timeout=self.timeout
+        )
+
+    def delete_stock_movement(self, movement_id: int):
+        return self.session.delete(
+            self._url(f"/api/stock-movements/{movement_id}"), timeout=self.timeout
+        )
+
+    def delete_user(self, user_id: int):
+        return self.session.delete(
+            self._url(f"/api/admin/users/{user_id}"), timeout=self.timeout
+        )
+
     def close(self):
         self.session.close()
 
